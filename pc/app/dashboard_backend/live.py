@@ -16,8 +16,9 @@ Closing codes: 4401 not logged in / token expired / no auth in time, 4429 too ma
 1009 message too big, 1011 the history could not be read.
 Nothing can be sent TO the Pi or the voice loop through this socket: it only receives.
 """
-from __future__ import annotations
-
+# NOTE: no `from __future__ import annotations` here. FastAPI reads the type hint `ws: WebSocket` at runtime,
+# and WebSocket is imported inside register_live_routes. With postponed annotations the hint becomes a string
+# FastAPI cannot resolve, so it treats `ws` as a required query parameter and closes every socket (code 1008).
 import asyncio
 import json
 import time
