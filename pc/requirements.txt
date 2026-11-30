@@ -10,6 +10,7 @@ PyYAML>=6.0
 # --- Part 4: audio pipeline ---
 sounddevice>=0.4.6
 numpy>=1.26
+silero-vad>=5.1      # voice activity detection (pulls in PyTorch)
 
 # --- Part 5: wake word ---
 openwakeword>=0.6.0

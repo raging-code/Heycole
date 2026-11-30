@@ -7,8 +7,8 @@ column yourself as you run each patch.
 |------|---------------------------------------------------|-------------|
 | 1    | Repo skeleton (this zip)                          | ✅ Delivered |
 | 2    | Pi: FastAPI hardware service + GPIO + allowlist   | ✅ Applied (verify on Pi) |
-| 3    | PC: hardware client + connection handling          | ⬜ Not started |
-| 4    | PC: audio pipeline (mic/speaker, VAD)              | ⬜ Not started |
+| 3    | PC: hardware client + connection handling          | ✅ Applied (verify against Pi) |
+| 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Applied (verify on PC) |
 | 5    | PC: wake-word integration                           | ⬜ Not started |
 | 6    | PC: speaker verification + confidence bands        | ⬜ Not started |
 | 7    | PC: credentials + offline recovery code             | ⬜ Not started |

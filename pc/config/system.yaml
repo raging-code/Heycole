@@ -6,6 +6,7 @@ pi_connection:
   port: 8420
   timeout_seconds: 2.0
   retry_attempts: 3
+  recovery_probe_interval_seconds: 5.0   # added by Part 3: how often to re-check a dead Pi
   # If unreachable after retries, PC enters PI_UNREACHABLE state
   # (Section 6.5 / 11 of the plan) — hardware commands rejected,
   # voice/AI continues.
@@ -52,3 +53,21 @@ databases:
 dashboard:
   host: "0.0.0.0"
   port: 8000
+
+audio:                        # added by Part 4
+  sample_rate: 16000          # fixed: Silero VAD, wake word and ASR all need 16 kHz mono
+  frame_ms: 32                # fixed: 512 samples, the frame size Silero needs
+  input_device: null          # null = Windows default mic; or an index / part of the name
+  output_device: null         # null = Windows default speakers
+  vad:
+    backend: silero           # silero | energy (energy = no PyTorch needed, less robust)
+    threshold: 0.5            # raise if background noise triggers; lower if speech is missed
+    energy_threshold: 0.015   # only used by the energy backend
+  segmenter:
+    start_speech_ms: 96       # speech needed to open an utterance
+    min_speech_ms: 250        # shorter bursts (clicks, coughs) are discarded
+    end_silence_ms: 700       # silence that closes an utterance - raise if sentences get cut off
+    pre_roll_ms: 300          # audio kept from before speech was detected
+    max_utterance_seconds: 15
+  unmute_tail_ms: 250         # mic stays muted this long after Cole stops speaking
+  debug_dir: "./data/audio_debug"

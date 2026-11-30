@@ -1,8 +1,8 @@
-"""
-Typed client calling the Pi's FastAPI endpoint
+"""Typed client for the Pi hardware service (Part 3).
 
-Status: not yet implemented.
-Scheduled for: Part 3
-
-See docs/TECHNICAL_PLAN.md and docs/PROGRESS.md for context.
+    from app.hardware_client import HardwareClient, LinkState, load_client
 """
+from .client import ActionResult, HardwareClient, load_client
+from .state import LinkState
+
+__all__ = ["ActionResult", "HardwareClient", "LinkState", "load_client"]
