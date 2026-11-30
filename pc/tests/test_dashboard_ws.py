@@ -1,5 +1,6 @@
 """Part 11D: the live WebSocket  /api/ws  (needs FastAPI + httpx, skipped if they are not installed)."""
 import dataclasses
+import time
 
 import pytest
 
@@ -39,6 +40,21 @@ def connect(c, token, **extra):
     return ws, sock
 
 
+def shutdown(app, ws, sock):
+    """Close the way a browser does, then wait for the server to finish cleaning up before the test client
+    shuts down. Without the wait the client can cancel the handler mid-cleanup, which raised CancelledError
+    in the full test run (a test-harness race, not a server fault)."""
+    try:
+        sock.close(1000)
+    except Exception:
+        pass
+    for _ in range(300):
+        if app.state.ws_viewers == 0:
+            break
+        time.sleep(0.01)
+    ws.__exit__(None, None, None)
+
+
 def test_good_login_gets_ready_then_live_events(env):
     app, c, token, bus, log, _ = env
     bus.publish("wake")                                      # before connecting: not replayed by default
@@ -53,7 +69,7 @@ def test_good_login_gets_ready_then_live_events(env):
         bus.publish("action", actions=[{"device": "led_1", "action": "on"}], text="Red light on.")
         assert sock.receive_json()["event"]["type"] == "action"
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 def test_replay_sends_recent_history_first_oldest_first(env):
@@ -65,7 +81,7 @@ def test_replay_sends_recent_history_first_oldest_first(env):
         assert sock.receive_json()["replay"] == 3
         assert [sock.receive_json()["event"]["data"]["text"] for _ in range(3)] == ["2", "3", "4"]
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 @pytest.mark.parametrize("first", [
@@ -114,7 +130,7 @@ def test_ping_gets_pong(env):
         sock.send_json({"type": "ping"})
         assert sock.receive_json() == {"type": "pong"}
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 def test_nothing_the_browser_sends_can_trigger_anything(env):
@@ -128,7 +144,7 @@ def test_nothing_the_browser_sends_can_trigger_anything(env):
         assert sock.receive_json() == {"type": "pong"}      # still alive, and nothing else came back
         assert log.count() == 0                              # and nothing was written
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 def test_too_many_viewers_is_refused(env, monkeypatch):
@@ -142,7 +158,7 @@ def test_too_many_viewers_is_refused(env, monkeypatch):
                 second.receive_json()
             assert e.value.code == 4429
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 def test_heartbeat_arrives_when_idle(env):
@@ -153,14 +169,14 @@ def test_heartbeat_arrives_when_idle(env):
         sock.receive_json()
         assert sock.receive_json()["type"] == "hb"
     finally:
-        ws.__exit__(None, None, None)
+        shutdown(app, ws, sock)
 
 
 def test_viewer_count_goes_back_down_after_disconnect(env):
     app, c, token, bus, log, _ = env
     ws, sock = connect(c, token)
     sock.receive_json()
-    ws.__exit__(None, None, None)
+    shutdown(app, ws, sock)
     for _ in range(100):
         if app.state.ws_viewers == 0:
             break
