@@ -94,7 +94,7 @@ dashboard:
 audio:                        # added by Part 4
   sample_rate: 16000          # fixed: Silero VAD, wake word and ASR all need 16 kHz mono
   frame_ms: 32                # fixed: 512 samples, the frame size Silero needs
-  input_device: null          # null = Windows default mic; or an index / part of the name
+  input_device: 2       # null = Windows default mic; or an index / part of the name
   output_device: null         # null = Windows default speakers
   vad:
     backend: silero           # silero | energy (energy = no PyTorch needed, less robust)
