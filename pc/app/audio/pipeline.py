@@ -42,8 +42,17 @@ class AudioPipeline:
         self.speaker = speaker or Speaker(cfg)
         self.on_level = on_level           # (rms 0-1, speech_prob, speaking) per frame
         self._out: "queue.Queue[Utterance]" = queue.Queue()
+        self._frame_hooks: list = []     # fn(frame, frame_index), runs on the pipeline thread
+        self._reset_hooks: list = []     # fn(), runs when the mic is un-muted after speak()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+
+    def add_frame_hook(self, fn: Callable[[np.ndarray, int], None]) -> None:
+        """Tap every mic frame (e.g. the wake-word detector). Keep fn fast; exceptions are logged."""
+        self._frame_hooks.append(fn)
+
+    def add_reset_hook(self, fn: Callable[[], None]) -> None:
+        self._reset_hooks.append(fn)
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -70,6 +79,12 @@ class AudioPipeline:
                 log.exception("segmenter failed; resetting")
                 self.segmenter.reset()
                 continue
+            idx = self.segmenter.frames_seen - 1
+            for hook in self._frame_hooks:
+                try:
+                    hook(frame, idx)
+                except Exception:
+                    log.exception("frame hook failed")
             if self.on_level:
                 rms = float(np.sqrt(np.mean((frame.astype(np.float32) / 32768.0) ** 2)))
                 self.on_level(rms, self.segmenter.last_prob, self.segmenter.speaking)
@@ -97,4 +112,9 @@ class AudioPipeline:
         finally:
             time.sleep(self.cfg.unmute_tail_ms / 1000)
             self.segmenter.reset()
+            for hook in self._reset_hooks:
+                try:
+                    hook()
+                except Exception:
+                    log.exception("reset hook failed")
             self.mic.set_muted(False)

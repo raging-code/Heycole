@@ -14,6 +14,13 @@ pi_connection:
 wakeword:
   phrase: "hey cole"
   model_path: "./data/wakeword/hey_cole.onnx"   # set after Phase 4 training
+  placeholder_model: "hey_jarvis"   # added by Part 5: used until hey_cole.onnx exists ("" = error instead)
+  inference_framework: onnx         # tflite is not supported on Windows
+  threshold: 0.5                    # raise if it triggers by accident, lower if it misses you
+  patience_chunks: 1                # consecutive 80 ms chunks above threshold needed
+  cooldown_seconds: 2.0             # ignore re-triggers right after a detection
+  listen_window_seconds: 8.0        # after "Hey Cole" alone, wait this long for the command
+  min_command_after_wake_seconds: 0.6   # speech after the wake word that counts as a command
 
 asr:
   primary_model: "qwen3-asr-0.6b"

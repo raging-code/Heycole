@@ -27,6 +27,8 @@ class Utterance:
     duration_s: float
     reason: str                # "silence" | "max_length"
     speech_ms: int = 0
+    start_frame: int = 0       # global frame index of the first frame in `audio` (Part 5)
+    end_frame: int = 0         # global frame index of the last frame in `audio`
 
     def to_float32(self) -> np.ndarray:
         return self.audio.astype(np.float32) / 32768.0
@@ -42,6 +44,7 @@ class UtteranceSegmenter:
         self._max_frames = int(cfg.max_utterance_seconds * 1000 / cfg.frame_ms)
         self._trail_keep = cfg.frames(150)  # keep a little trailing silence for ASR
         self.last_prob = 0.0
+        self.frames_seen = 0    # global frame counter; never reset (lets other stages align events)
         self.reset()
 
     @property
@@ -56,9 +59,12 @@ class UtteranceSegmenter:
         self._silence = 0       # consecutive silent frames while speaking
         self._speech_frames = 0
         self._started_at = 0.0
+        self._start_idx = 0
         self._vad.reset()
 
     def feed(self, frame: np.ndarray) -> Optional[Utterance]:
+        idx = self.frames_seen
+        self.frames_seen += 1
         prob = self._vad.speech_prob(frame)
         self.last_prob = prob
         is_speech = prob >= self._cfg.vad_threshold
@@ -72,6 +78,7 @@ class UtteranceSegmenter:
                 self._speech_frames = self._run
                 self._silence = 0
                 self._started_at = time.monotonic()
+                self._start_idx = idx - len(self._buf) + 1
             return None
 
         self._buf.append(frame)
@@ -93,6 +100,7 @@ class UtteranceSegmenter:
             buf = buf[: len(buf) - (self._silence - self._trail_keep)]
         speech_ms = self._speech_frames * self._cfg.frame_ms
         started = self._started_at
+        start_idx = self._start_idx
         self.reset()
         if speech_ms < self._cfg.min_speech_ms:
             return None
@@ -100,4 +108,5 @@ class UtteranceSegmenter:
         return Utterance(
             audio=audio, sample_rate=self._cfg.sample_rate, started_at=started,
             duration_s=len(audio) / self._cfg.sample_rate, reason=reason, speech_ms=speech_ms,
+            start_frame=start_idx, end_frame=start_idx + len(buf) - 1,
         )
