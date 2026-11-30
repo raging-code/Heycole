@@ -1,0 +1,44 @@
+"""Text-to-speech settings from pc/config/system.yaml -> `tts:` section (Part 10 / patch 09d)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+import yaml
+
+PC_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = PC_ROOT / "config" / "system.yaml"
+
+
+class TTSConfigError(ValueError):
+    pass
+
+
+@dataclass
+class TTSConfig:
+    engine: str = "sapi"      # sapi = the voices built into Windows. (piper may come later, same interface)
+    voice: str = ""           # part of a voice name, e.g. "zira" or "david"; "" = Windows default voice
+    rate: int = 0             # -10 (slow) .. 10 (fast); 0 = normal
+    volume: int = 100         # 0 .. 100
+    enabled: bool = True      # false = print replies instead of speaking them
+
+
+def load_tts_config(path=None) -> TTSConfig:
+    path = Path(path or os.environ.get("HEYCOLE_SYSTEM_CONFIG") or DEFAULT_CONFIG)
+    raw = {}
+    if path.exists():
+        raw = (yaml.safe_load(path.read_text(encoding="utf-8-sig")) or {}).get("tts") or {}
+    known = {f.name for f in fields(TTSConfig)}
+    # keys left over from the original placeholder block (engine: piper, voice_dir) are ignored
+    raw = {k: v for k, v in raw.items() if k in known}
+    cfg = TTSConfig(**raw)
+    if str(cfg.engine).lower() == "piper":
+        cfg.engine = "sapi"   # Piper is not installed in this build; fall back to Windows voices
+    if cfg.engine != "sapi":
+        raise TTSConfigError(f"tts.engine must be 'sapi' (got '{cfg.engine}')")
+    if not -10 <= int(cfg.rate) <= 10:
+        raise TTSConfigError("tts.rate must be between -10 and 10")
+    if not 0 <= int(cfg.volume) <= 100:
+        raise TTSConfigError("tts.volume must be between 0 and 100")
+    return cfg

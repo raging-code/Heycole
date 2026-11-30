@@ -168,3 +168,29 @@ def test_cli_one_sentence(capsys):
     assert cli_main(["turn on the red light"]) == 0
     out = capsys.readouterr().out
     assert "led_1 -> on" in out and "Red light on." in out
+
+
+# ---------------- patch 09d: questions about state are never commands ----------------
+@pytest.mark.parametrize("text", [
+    "is the red light on", "is the buzzer on", "are the lights off", "is the speaker on",
+    "are all the lights on", "was the green light blinking", "is the red light on please",
+])
+def test_state_questions_are_status_not_actions(text):
+    r = interpret(text, CFG)
+    assert r.kind is Kind.STATUS and r.actions == ()
+
+
+@pytest.mark.parametrize("text", ["turn on the speaker", "turn the sound down", "what is that noise"])
+def test_speaker_sound_noise_are_not_the_buzzer(text):
+    r = interpret(text, CFG)
+    assert r.actions == () and not any(a.device == "buzzer" for a in r.actions)
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("please buzz the buzzer", [("buzzer", "beep")]),
+    ("turn on the buzzer", [("buzzer", "beep")]),
+    ("turn the buzzer off", [("buzzer", "stop")]),
+    ("sound the alarm", [("buzzer", "siren")]),
+])
+def test_buzzer_commands_still_work(text, expected):
+    assert acts(text) == (Kind.ACTION, expected)

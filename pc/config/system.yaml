@@ -51,9 +51,12 @@ llm:
   model_dir: "./data/models/llm/"
   runtime: "llama.cpp"
 
-tts:
-  engine: "piper"
-  voice_dir: "./data/models/tts/"
+tts:                          # Part 10 / patch 09d: Windows built-in voices (SAPI), no download
+  engine: sapi
+  voice: ""                   # part of a voice name, e.g. "zira" or "david"; "" = Windows default
+  rate: 0                     # -10 (slow) .. 10 (fast)
+  volume: 100                 # 0 .. 100
+  enabled: true               # false = print replies instead of speaking
 
 verification:
   # Two-tier confidence bands (Section 6.2). Tune during Phase 5

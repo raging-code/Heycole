@@ -74,7 +74,10 @@ ALL_RE_OK = re.compile(r"\b(?:all(?!\s+right\b)|every|each|whole)\b")     # "all
 ALL_NEAR_VERB = re.compile(r"\ball\s+(?:ON|OFF|BLINK)\b|\b(?:ON|OFF|BLINK)\s+all\b")
 EVERYTHING_RE = re.compile(r"\beverything\b")
 LIGHT_RE = re.compile(r"\b(?:lights?|leds?|lamps?|bulbs?)\b")
-BUZZER_RE = re.compile(r"\b(?:buzzer|buzz|beeper|speaker|sound|noise)\b")
+BUZZER_RE = re.compile(r"\b(?:buzzer|buzz|beeper)\b")   # "speaker", "sound", "noise" are NOT the buzzer (09d)
+# "is the red light on?", "are the lights off", "does the buzzer work" ask about state; they are not commands (09d)
+STATE_QUESTION_RE = re.compile(
+    r"^(?:is|are|was|were|does|has|isn't|aren't)\b.*\b(?:on|off|active|running|working|lit|blinking|beeping|ringing)\b")
 NUMBERED_RE = re.compile(r"\b(?:lights?|leds?|lamps?|bulbs?)\s*(?:number\s*|no\s*)?([1-3])\b")
 
 
@@ -121,6 +124,8 @@ def interpret(text: str, cfg: Optional[InterpreterConfig] = None) -> Interpretat
     if not norm:
         return Interpretation(Kind.UNKNOWN, (), "Sorry, I didn't catch that.", norm)
     canon = canonicalise(norm)
+    if STATE_QUESTION_RE.search(norm):
+        return Interpretation(Kind.STATUS, (), "Let me check.", norm)
     if STATUS_RE.search(norm) and not _has_verb(canonicalise(STATUS_RE.sub(" ", norm))):
         return Interpretation(Kind.STATUS, (), "Let me check.", norm)
 

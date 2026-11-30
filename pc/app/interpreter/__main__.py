@@ -2,16 +2,19 @@
 
     python -m app.interpreter "turn on the red light"    interpret one sentence
     python -m app.interpreter shell                      type sentences, one per line (empty line quits)
-    python -m app.interpreter listen                     speak: wake word -> voice check -> text -> action
+    python -m app.interpreter listen                     speak: wake word -> voice check -> text -> Pi -> spoken reply
 
-`listen` only PRINTS the action it would send. Nothing is sent to the Pi yet.
+`listen` SENDS the action to the Pi (pi_connection in system.yaml) and speaks the result.
 Options for listen: --input N|name   --vad silero|energy   --no-verify (skip the voice check)
+                    --dry-run (print what would be sent; send nothing)   --mute (print replies, do not speak)
 """
 import argparse
+import asyncio
 import sys
 
 from .config import InterpreterConfigError, load_interpreter_config
 from .parser import Interpretation, Kind, interpret
+from .runner import run_turn
 
 
 def show(r: Interpretation) -> None:
@@ -49,6 +52,8 @@ def cmd_listen(cfg, a):
     from ..audio.pipeline import AudioPipeline
     from ..verification import (AttemptTracker, EcapaEmbedder, SpeakerVerifier, VoiceAuthStore,
                                 load_verification_config)
+    from ..hardware_client import load_client
+    from ..tts import Speaker, load_tts_config
     from ..wakeword import WakeGate, WakeWordDetector, load_wakeword_config
 
     acfg = load_audio_config()
@@ -76,8 +81,19 @@ def cmd_listen(cfg, a):
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
                      trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s)
           if verifier else None)
+    tcfg = load_tts_config()
+    if a.mute:
+        tcfg.enabled = False
+    speaker = Speaker(tcfg, pipeline=pipe)
+    loop = asyncio.new_event_loop()          # one event loop for the whole session
+    client = None
+    if not a.dry_run:
+        client = load_client()               # raises a readable error if pi_connection.host is not set
+        ok = loop.run_until_complete(client.health())
+        print(f"Pi at {client.base_url}: " + ("connected" if ok else "NOT reachable yet (will keep retrying)"))
     print(det.description)
-    print("Say the wake phrase and a command. Nothing is sent to the Pi. Ctrl+C to stop.")
+    print("Say the wake phrase and a command. "
+          + ("DRY RUN: nothing is sent to the Pi. " if a.dry_run else "Commands are sent to the Pi. ") + "Ctrl+C to stop.")
     pipe.start()
     try:
         while True:
@@ -99,11 +115,22 @@ def cmd_listen(cfg, a):
                     continue
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, scfg.wake_phrase_names)
             print(f'  HEARD   "{text}"')
-            show(interpret(text, cfg))
+            result = interpret(text, cfg)
+            show(result)
+            if client is None:
+                reply = result.reply
+            else:
+                reply = loop.run_until_complete(run_turn(result, client, cfg))
+                if reply != result.reply:
+                    print(f'  RESULT  "{reply}"')
+            speaker.say(reply)
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
         pipe.stop()
+        if client is not None:
+            loop.run_until_complete(client.aclose())
+        loop.close()
     return 0
 
 
@@ -114,6 +141,8 @@ def main(argv=None):
     ap.add_argument("--input")
     ap.add_argument("--vad", choices=["silero", "energy"])
     ap.add_argument("--no-verify", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="listen: print actions, send nothing to the Pi")
+    ap.add_argument("--mute", action="store_true", help="listen: print replies instead of speaking them")
     a = ap.parse_args(argv)
     try:
         cfg = load_interpreter_config()

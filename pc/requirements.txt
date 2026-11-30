@@ -32,8 +32,8 @@ llama-cpp-python>=0.2.0
 # Qwen3-ASR and Qwen3.5 model weights are downloaded separately,
 # not via pip — see docs/PROGRESS.md notes once Part 9 lands.
 
-# --- Part 10: TTS ---
-piper-tts>=1.2.0
+# --- Part 10: TTS (Windows built-in voices; falls back to PowerShell, then to printing) ---
+pywin32>=306; sys_platform == "win32"
 
 # --- Part 11: dashboard backend ---
 fastapi>=0.111
