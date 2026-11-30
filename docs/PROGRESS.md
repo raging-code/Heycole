@@ -13,7 +13,7 @@ column yourself as you run each patch.
 | 6    | PC: speaker verification + confidence bands        | ✅ Applied (tune threshold) |
 | 7    | PC: credentials + offline recovery code             | ⏭ Skipped (school lab) |
 | 8    | PC: command learning database                       | ⬜ Not started |
-| 9    | PC: LLM + ASR integration                            | 🟡 ASR done, LLM pending |
+| 9    | PC: LLM + ASR integration                            | 🟡 ASR + rule-based interpreter done; LLM optional |
 | 10   | PC: TTS + full voice loop                            | ⬜ Not started |
 | 11   | PC: dashboard backend + frontend scaffold           | ⬜ Not started |
 | 12   | PC: dashboard pages + mini-bot states                | ⬜ Not started |
