@@ -2,7 +2,7 @@
 # Values here are placeholders filled in across later patches.
 
 pi_connection:
-  host: "192.168.1.XXX"   # PLACEHOLDER — set to your Raspberry Pi's LAN IP
+  host: "192.168.18.87"   # PLACEHOLDER — set to your Raspberry Pi's LAN IP
   port: 8420
   timeout_seconds: 2.0
   retry_attempts: 3
