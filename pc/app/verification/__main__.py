@@ -3,6 +3,7 @@
     python -m app.verification download   fetch the ECAPA-TDNN model once (~80 MB, needs internet)
     python -m app.verification status     model + enrollment state
     python -m app.verification enroll     record your voice (5 sentences) and save the voiceprint
+                                          (re-records any sample that doesn't match the others)
     python -m app.verification test       say things; see your score and which band each lands in
     python -m app.verification clear      delete the voiceprint (--yes to skip the question)
 
@@ -16,7 +17,7 @@ from ..audio.devices import AudioUnavailable, DeviceNotFound
 from ..audio.pipeline import AudioPipeline
 from .config import VerificationConfigError, load_verification_config
 from .embedder import EcapaEmbedder, SpeakerModelMissing, model_present
-from .enroll import PROMPTS, EnrollmentSession
+from .enroll import EnrollmentSession, run_enrollment
 from .store import VoiceAuthStore, VoiceprintError
 from .verifier import AttemptTracker, SpeakerVerifier
 
@@ -25,8 +26,10 @@ def _store(cfg):
     return VoiceAuthStore(cfg.resolve(cfg.voice_auth_db))
 
 
-def _pipeline(a):
+def _pipeline(a, end_silence_ms=None):
     acfg = load_audio_config()
+    if end_silence_ms:
+        acfg.end_silence_ms = end_silence_ms
     if a.input is not None:
         acfg.input_device = a.input
     if a.vad:
@@ -67,33 +70,37 @@ def cmd_enroll(cfg, a):
             print("Cancelled.")
             return 0
     sess = EnrollmentSession(cfg, emb)
-    pipe = _pipeline(a)
+    pipe = _pipeline(a, end_silence_ms=1300)    # tolerate the pause after "Hey Cole,"
+
+    def next_sample(prompt, n, total):
+        _drain(pipe)
+        print(f"\n[{n}/{total}] Say: \"{prompt}\"")
+        utt = pipe.get_utterance(timeout=30)
+        return None if utt is None else (utt.audio, utt.sample_rate)
+
     print(f"Enrollment: {cfg.enrollment_samples} sentences. Sit where you normally sit, in a quiet room.")
+    print("Say each sentence in one go, at your normal volume.")
     pipe.start()
     try:
-        while not sess.complete:
-            prompt = PROMPTS[sess.count % len(PROMPTS)]
-            _drain(pipe)
-            print(f"\n[{sess.count + 1}/{cfg.enrollment_samples}] Say: \"{prompt}\"")
-            utt = pipe.get_utterance(timeout=30)
-            if utt is None:
-                print("  (nothing heard in 30 s - check your microphone, then press Ctrl+C and retry)")
-                continue
-            res = sess.add_sample(utt.audio, utt.sample_rate)
-            print(f"  {res.message}")
+        rep = run_enrollment(sess, next_sample, print)
     except KeyboardInterrupt:
         print("\nCancelled - nothing was saved.")
         return 1
     finally:
         pipe.stop()
-    rep = sess.analyze()
     print("\nHow consistent your samples are (higher = more consistent):")
-    print("  " + "  ".join(f"{s:.2f}" for s in rep.loo_scores) + f"     min {rep.min_score:.2f}   mean {rep.mean_score:.2f}")
+    print("  " + "  ".join(f"{x:.2f}" for x in rep.loo_scores) + f"     min {rep.min_score:.2f}   mean {rep.mean_score:.2f}")
     for w in rep.warnings:
         print(f"  WARNING: {w}")
+    if not rep.consistent and not a.force:
+        print("\nNOT saved: your samples are too inconsistent to make a reliable voiceprint.")
+        print("Check the microphone level (Windows Settings > System > Sound > your mic > Properties > Levels),")
+        print("sit at your normal distance in a quiet room, and run enroll again. (--force saves it anyway.)")
+        return 1
     sess.save(store)
-    print(f"\nVoiceprint saved. Next: python -m app.verification test")
-    print(f"If you get rejected, set verification.acceptance_threshold to about {rep.suggested_threshold:.2f} in pc/config/system.yaml,")
+    print("\nVoiceprint saved. Next: python -m app.verification test")
+    if rep.suggested_threshold is not None:
+        print(f"If you get rejected, set verification.acceptance_threshold to about {rep.suggested_threshold:.2f} in pc/config/system.yaml,")
     print("then ask someone else to speak in test mode and confirm they land well below it.")
     return 0
 
@@ -148,6 +155,7 @@ def main(argv=None):
     ap.add_argument("--input")
     ap.add_argument("--vad", choices=["silero", "energy"])
     ap.add_argument("--yes", action="store_true")
+    ap.add_argument("--force", action="store_true", help="enroll: save even if the samples are inconsistent")
     a = ap.parse_args(argv)
     try:
         return COMMANDS[a.command](load_verification_config(), a)

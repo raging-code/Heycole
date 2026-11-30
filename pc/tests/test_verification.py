@@ -10,6 +10,7 @@ from app.verification import (
 )
 from app.verification.embedder import EcapaEmbedder, model_present, normalize
 from app.verification.__main__ import main as cli_main
+from app.verification.enroll import run_enrollment
 
 SR = 16000
 RNG = np.random.default_rng(1)
@@ -249,12 +250,13 @@ def test_enrollment_analysis_consistent_vs_odd_one_out(tmp_path):
     for _ in range(5):
         good.add_sample(voice(220), SR)
     rep = good.analyze()
-    assert rep.min_score > 0.9 and not rep.warnings and 0.30 <= rep.suggested_threshold <= 0.80
+    assert rep.consistent and rep.min_score > 0.9 and not rep.warnings and 0.30 <= rep.suggested_threshold <= 0.80
     odd = EnrollmentSession(CFG, emb)
     for f in (220, 220, 220, 220, 700):
         odd.add_sample(voice(f), SR)
     rep = odd.analyze()
     assert rep.min_score < rep.mean_score and rep.loo_scores[-1] == rep.min_score
+    assert rep.worst_index == 4 and not rep.consistent and rep.suggested_threshold is None and rep.warnings
     vp = good.save(VoiceAuthStore(tmp_path / "v.db"))
     assert vp.n_samples == 5 and vp.model_id == "fake:v1"
 
@@ -312,3 +314,43 @@ def test_cli_enroll_without_model_fails_cleanly(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HEYCOLE_SYSTEM_CONFIG", str(cfg))
     assert cli_main(["enroll", "--yes"]) == 1
     assert "download" in capsys.readouterr().out
+
+
+# ---------------- guided enrollment (drop + re-record the odd one out) ----------------
+def _scripted(freqs, log):
+    it = iter(freqs)
+
+    def nxt(prompt, n, total):
+        f = next(it)
+        log.append(prompt)
+        return None if f is None else (voice(f), SR)
+    return nxt
+
+
+def test_run_enrollment_rerecords_the_outlier_and_succeeds():
+    msgs, prompts = [], []
+    sess = EnrollmentSession(CFG, FakeEmbedder())
+    rep = run_enrollment(sess, _scripted([700, 220, 220, 220, 220, 220], prompts), msgs.append)
+    assert rep.consistent and sess.count == 5 and len(prompts) == 6
+    assert any("didn't match" in m for m in msgs)
+
+
+def test_run_enrollment_gives_up_after_max_rounds_without_saving_decision():
+    sess = EnrollmentSession(CFG, FakeEmbedder())
+    freqs = [220, 220, 220, 220, 700] + [900, 1100, 1300]          # every replacement is also odd
+    rep = run_enrollment(sess, _scripted(freqs, []), lambda m: None, max_fix_rounds=3)
+    assert not rep.consistent
+
+
+def test_run_enrollment_handles_timeouts_and_bad_takes_and_reports_level():
+    msgs = []
+    sess = EnrollmentSession(CFG, FakeEmbedder())
+    bad = [None, 220]
+    def nxt(prompt, n, total):
+        if bad:
+            f = bad.pop(0)
+            return None if f is None else (voice(f, 0.4), SR)      # too short
+        return (voice(220), SR)
+    rep = run_enrollment(sess, nxt, msgs.append)
+    assert rep.consistent and sess.count == 5
+    assert any("nothing heard" in m for m in msgs) and any("heard 0.4 s" in m and "level" in m for m in msgs)

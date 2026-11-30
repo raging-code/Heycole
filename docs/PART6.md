@@ -44,6 +44,16 @@ samples are (each scored against the others). Only the embeddings are stored in 
 recordings. Re-enrolling replaces the old voiceprint in a single transaction and touches no other database.
 `pc\data\*.db` is already in `.gitignore`: do not remove that, a voiceprint is biometric data.
 
+### If enrollment keeps rejecting you
+The tool prints what it heard (`heard 0.7 s, level 0.003`), so you can see why a take was refused.
+- **"barely hear that" / low level (under about 0.01):** the microphone input is too quiet. Raise it in Windows
+  Settings > System > Sound > your mic > Properties > Levels (and turn on any "boost"). This also matters for speech
+  recognition later.
+- **"too short":** say each sentence in one go. Enrollment waits 1.3 s of silence before cutting a take, so a short
+  pause after "Hey Cole," is fine.
+- **"didn't match the others":** enrollment drops that sample and asks for a replacement (up to 3 times). It will not
+  save a voiceprint whose samples disagree (any sample scoring under 0.50 against the rest); `--force` overrides that.
+
 ## Tuning the threshold (important)
 The `0.70` default is a placeholder. ECAPA scores for the same speaker commonly sit anywhere from about 0.4 to 0.8
 and depend on your microphone and distance, so with a webcam mic 0.70 may reject you. Procedure:
