@@ -8,9 +8,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=pi
-WorkingDirectory=/home/pi/heycole/pi
-ExecStart=/home/pi/heycole/pi/scripts/run_service.sh
+User=teamyarn
+WorkingDirectory=/home/teamyarn/Desktop/Heycole/pi
+ExecStart=/home/teamyarn/Desktop/Heycole/pi/scripts/run_service.sh
 Restart=always
 RestartSec=2
 # SIGTERM -> FastAPI lifespan shutdown -> all outputs OFF
