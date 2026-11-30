@@ -44,6 +44,17 @@ verification:
   medium_low_confidence_max: 0.70 # 0.35–0.70: counts as failed attempt
   acceptance_threshold: 0.70      # at/above: owner recognized
   consecutive_failures_to_lock: 3
+  # --- added by Part 6 ---
+  # NOTE: very_low_confidence_max / medium_low_confidence_max above are no longer used: the
+  # "very low" band is now decided by audio quality (below). See docs/PART6.md.
+  min_audio_seconds: 1.0          # shorter audio -> "very low": retry, not a failed attempt
+  min_rms: 0.005                  # speech quieter than this (0-1) -> "very low"
+  max_clipping_fraction: 0.02     # more clipping than this -> "very low"
+  enrollment_samples: 5
+  enrollment_min_seconds: 1.5
+  model_source: "speechbrain/spkrec-ecapa-voxceleb"
+  model_dir: "./data/models/speaker"   # git-ignored; filled by: python -m app.verification download
+  device: cpu
 
 security:
   credentials_db: "./data/credentials.db"

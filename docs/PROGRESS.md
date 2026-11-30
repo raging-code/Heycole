@@ -10,7 +10,7 @@ column yourself as you run each patch.
 | 3    | PC: hardware client + connection handling          | ✅ Applied (verify against Pi) |
 | 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Applied (verify on PC) |
 | 5    | PC: wake-word integration                           | ✅ Applied (placeholder wake word) |
-| 6    | PC: speaker verification + confidence bands        | ⬜ Not started |
+| 6    | PC: speaker verification + confidence bands        | ✅ Applied (tune threshold) |
 | 7    | PC: credentials + offline recovery code             | ⬜ Not started |
 | 8    | PC: command learning database                       | ⬜ Not started |
 | 9    | PC: LLM + ASR integration                            | ⬜ Not started |
