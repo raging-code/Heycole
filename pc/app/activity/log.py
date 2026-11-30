@@ -2,6 +2,10 @@
 
 Only this module touches activity.db. It stores the same small events the bus carries, keeps the newest
 MAX_ROWS, and can be filled automatically by attaching it to an EventBus.
+
+The voice loop and the dashboard are separate programs, so this file is also how they talk: the voice loop
+writes events, the dashboard server reads them (`since()`) and pushes them to the browser (Part 11D).
+The database runs in WAL mode so one program can read while the other writes.
 """
 from __future__ import annotations
 
@@ -43,7 +47,13 @@ class ActivityLog:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         # events arrive from the voice thread, reads from the web server: allow both
-        self._db = sqlite3.connect(str(self.path), check_same_thread=False)
+        self._db = sqlite3.connect(str(self.path), check_same_thread=False, timeout=3.0)
+        if str(self.path) != ":memory:":
+            try:                                    # lets the dashboard read while the voice loop writes
+                self._db.execute("PRAGMA journal_mode=WAL")
+                self._db.execute("PRAGMA synchronous=NORMAL")
+            except sqlite3.DatabaseError:
+                pass                                # keep the default mode rather than refuse to start
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS activity ("
             " id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL,"
@@ -84,6 +94,20 @@ class ActivityLog:
             self._detach = None
 
     # ---- read --------------------------------------------------------------
+    def last_id(self) -> int:
+        """Id of the newest saved event, or 0 when there are none."""
+        with self._lock:
+            return int(self._db.execute("SELECT COALESCE(MAX(id), 0) FROM activity").fetchone()[0])
+
+    def since(self, after_id: int, limit: int = 100) -> List[Dict[str, Any]]:
+        """Events newer than `after_id`, OLDEST first (so a live feed can send them in order)."""
+        limit = max(1, min(int(limit), MAX_PAGE))
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, ts, type, data FROM activity WHERE id > ? ORDER BY id ASC LIMIT ?",
+                (int(after_id), limit)).fetchall()
+        return [_row(r) for r in rows]
+
     def count(self) -> int:
         with self._lock:
             return self._db.execute("SELECT COUNT(*) FROM activity").fetchone()[0]
@@ -104,11 +128,13 @@ class ActivityLog:
         args.append(limit)
         with self._lock:
             rows = self._db.execute(sql, args).fetchall()
-        out = []
-        for i, ts, t, data in rows:
-            try:
-                d = json.loads(data)
-            except ValueError:
-                d = {}                      # a damaged row is shown empty, never crashes the page
-            out.append({"id": i, "ts": ts, "type": t, "data": d if isinstance(d, dict) else {}})
-        return out
+        return [_row(r) for r in rows]
+
+
+def _row(r) -> Dict[str, Any]:
+    i, ts, t, data = r
+    try:
+        d = json.loads(data)
+    except ValueError:
+        d = {}                              # a damaged row is shown empty, never crashes the page
+    return {"id": i, "ts": ts, "type": t, "data": d if isinstance(d, dict) else {}}

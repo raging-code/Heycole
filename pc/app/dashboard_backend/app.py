@@ -5,6 +5,7 @@ Endpoints (more arrive in 11D-11E):
     POST /api/login    {"password": "..."} -> {"token": "...", "expires_in": seconds}
     GET  /api/me       needs  Authorization: Bearer <token>
     GET  /api/status, /api/commands, /api/verification, /api/activity   read-only, see routes_read.py (11C)
+    WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from ..activity import ActivityLog, EventBus
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
+from .live import register_live_routes
 from .routes_read import register_read_routes
 from .settings import DashboardSettings, load_settings
 
@@ -42,6 +44,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
             raise HTTPException(401, "login required", headers={"WWW-Authenticate": "Bearer"})
 
     app.state.require_auth = require_auth       # 11C+ routers reuse this
+    app.state.signer = signer                   # the live WebSocket checks its first message with this
 
     @app.middleware("http")
     async def no_cache(request: Request, call_next):
@@ -70,4 +73,5 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
         return {"ok": True, "user": user.get("sub")}
 
     register_read_routes(app, require_auth, commands_path, verification_config)
+    register_live_routes(app)
     return app

@@ -4,6 +4,8 @@
 
 # Databases (local state, never committed)
 pc/data/*.db
+pc/data/*.db-wal
+pc/data/*.db-shm
 pi/data/*.db
 
 # Model weights (large, downloaded separately — see docs/PROGRESS.md)

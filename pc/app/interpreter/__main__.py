@@ -6,6 +6,7 @@
 
 `listen` SENDS the action to the Pi (pi_connection in system.yaml) and speaks the result.
 Options for listen: --input N|name   --vad silero|energy   --no-verify (skip the voice check)
+                    --no-dashboard (do not publish live events to the dashboard)
                     --dry-run (print what would be sent; send nothing)   --mute (print replies, do not speak)
 """
 import argparse
@@ -61,6 +62,7 @@ def cmd_listen(cfg, a):
     from ..asr.wake_trim import trim_command
     from ..audio.config import load_audio_config
     from ..audio.pipeline import AudioPipeline
+    from ..activity import Reporter, turn_events as ev
     from ..verification import (AttemptTracker, EcapaEmbedder, SpeakerVerifier, VoiceAuthStore,
                                 load_verification_config)
     from ..hardware_client import load_client
@@ -88,7 +90,13 @@ def cmd_listen(cfg, a):
         tracker = AttemptTracker(vcfg.consecutive_failures_to_lock)
     det = WakeWordDetector.from_config(load_wakeword_config())
     pipe = AudioPipeline(acfg)
-    gate = WakeGate(pipe, det, acfg, on_wake=lambda ev: print(f"\n[wake] score {ev.score:.2f}"))
+    rep = Reporter.disabled() if a.no_dashboard else Reporter.open()   # live events for the dashboard (11D)
+
+    def on_wake(event):
+        print(f"\n[wake] score {event.score:.2f}")
+        ev.wake(rep, event)
+
+    gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
                      trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s)
           if verifier else None)
@@ -114,19 +122,25 @@ def cmd_listen(cfg, a):
                 continue
             if vi:
                 o = vi.process(cmd)
+                ev.voice_check(rep, o)
                 if o.kind is not Outcome.COMMAND:
                     print(f"  {o.kind.value.upper()}: {o.hint}")
+                    ev.idle(rep)
                     continue
                 text = o.text
             else:
+                ev.voice_check_skipped(rep)
                 u = cmd.utterance
                 t = trim_command(cmd, scfg.wake_trim_before_s, scfg.wake_trim_after_s) if scfg.wake_trim else None
                 tr = transcriber.transcribe(t.audio if t else u.audio, u.sample_rate)
                 if not tr.ok:
                     print(f"  (nothing usable: {tr.reason})")
+                    ev.nothing_usable(rep, tr.reason)
+                    ev.idle(rep)
                     continue
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, scfg.wake_phrase_names)
             print(f'  HEARD   "{text}"')
+            ev.heard(rep, text)
             result = understand(text, cfg, store)
             show(result)
             if client is None:
@@ -135,12 +149,16 @@ def cmd_listen(cfg, a):
                 reply = loop.run_until_complete(run_turn(result, client, cfg))
                 if reply != result.reply:
                     print(f'  RESULT  "{reply}"')
+            ev.result(rep, result, reply, client is None)
+            ev.speaking(rep, reply)
             speaker.say(reply)
+            ev.idle(rep)
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
         pipe.stop()
         store.close()
+        rep.close()
         if client is not None:
             loop.run_until_complete(client.aclose())
         loop.close()
@@ -156,6 +174,7 @@ def main(argv=None):
     ap.add_argument("--no-verify", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="listen: print actions, send nothing to the Pi")
     ap.add_argument("--mute", action="store_true", help="listen: print replies instead of speaking them")
+    ap.add_argument("--no-dashboard", action="store_true", help="listen: do not publish live events to the dashboard")
     a = ap.parse_args(argv)
     try:
         cfg = load_interpreter_config()

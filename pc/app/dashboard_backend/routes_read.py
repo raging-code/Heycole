@@ -68,6 +68,8 @@ def register_read_routes(app: FastAPI, require_auth, commands_path=None,
                 app.state.activity = ActivityLog()
             return app.state.activity
 
+    app.state.get_activity = activity            # the live WebSocket (11D) shares this one connection
+
     def verification():
         if verification_config is not None:
             return verification_config, None
