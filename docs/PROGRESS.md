@@ -6,7 +6,7 @@ column yourself as you run each patch.
 | Part | Description                                      | Status      |
 |------|---------------------------------------------------|-------------|
 | 1    | Repo skeleton (this zip)                          | ✅ Delivered |
-| 2    | Pi: FastAPI hardware service + GPIO + allowlist   | ⬜ Not started |
+| 2    | Pi: FastAPI hardware service + GPIO + allowlist   | ✅ Applied (verify on Pi) |
 | 3    | PC: hardware client + connection handling          | ⬜ Not started |
 | 4    | PC: audio pipeline (mic/speaker, VAD)              | ⬜ Not started |
 | 5    | PC: wake-word integration                           | ⬜ Not started |

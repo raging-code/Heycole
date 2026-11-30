@@ -23,3 +23,7 @@ network:
   port: 8420
   # No internet-facing exposure. This service must only be reachable
   # from the PC on the local network (Section 7 clarification).
+
+blink:
+  interval_seconds: 0.5       # added by Part 2
+  max_duration_seconds: 60    # blinking auto-stops after this long

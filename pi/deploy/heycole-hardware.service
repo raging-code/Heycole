@@ -1,0 +1,20 @@
+# systemd unit: auto-start the Pi hardware service on boot.
+# Install:  sudo cp heycole-hardware.service /etc/systemd/system/
+#           (edit User and paths first)
+#           sudo systemctl daemon-reload && sudo systemctl enable --now heycole-hardware
+[Unit]
+Description=Hey Cole Pi hardware service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/heycole/pi
+ExecStart=/home/pi/heycole/pi/scripts/run_service.sh
+Restart=always
+RestartSec=2
+# SIGTERM -> FastAPI lifespan shutdown -> all outputs OFF
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
