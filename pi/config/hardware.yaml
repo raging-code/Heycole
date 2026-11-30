@@ -5,10 +5,10 @@
 # ("Confirm actual GPIO pin assignments and driver current before wiring").
 
 gpio:
-  led_1: 17      # PLACEHOLDER — confirm before wiring
-  led_2: 27      # PLACEHOLDER — confirm before wiring
-  led_3: 22      # PLACEHOLDER — confirm before wiring
-  buzzer: 23     # PLACEHOLDER — confirm before wiring; passive buzzer recommended
+  led_1: 17
+  led_2: 27
+  led_3: 22
+  buzzer: 23
 
 buzzer:
   type: passive            # passive recommended for variable-pitch siren (Section 8.1)
