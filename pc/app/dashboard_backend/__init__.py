@@ -1,8 +1,5 @@
-"""
-FastAPI + WebSockets serving the dashboard
+"""Dashboard backend (Part 11): FastAPI + WebSockets.
 
-Status: not yet implemented.
-Scheduled for: Part 11
-
-See docs/TECHNICAL_PLAN.md and docs/PROGRESS.md for context.
+11B: login and token auth, health endpoint.  Later: 11C read-only API, 11D live events, 11E actions.
+Importing this package does not need FastAPI; only `app.dashboard_backend.app` does.
 """
