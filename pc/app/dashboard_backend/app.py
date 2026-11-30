@@ -1,9 +1,10 @@
 """FastAPI skeleton for the dashboard (Part 11B).
 
-Endpoints (more arrive in 11C-11E):
+Endpoints (more arrive in 11D-11E):
     GET  /api/health   no login needed: {"ok": true}
     POST /api/login    {"password": "..."} -> {"token": "...", "expires_in": seconds}
     GET  /api/me       needs  Authorization: Bearer <token>
+    GET  /api/status, /api/commands, /api/verification, /api/activity   read-only, see routes_read.py (11C)
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from ..activity import ActivityLog, EventBus
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
+from .routes_read import register_read_routes
 from .settings import DashboardSettings, load_settings
 
 
@@ -22,7 +24,8 @@ class LoginBody(BaseModel):
 
 
 def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[EventBus] = None,
-               activity: Optional[ActivityLog] = None, limiter: Optional[LoginLimiter] = None) -> FastAPI:
+               activity: Optional[ActivityLog] = None, limiter: Optional[LoginLimiter] = None,
+               commands_path=None, verification_config=None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="Hey Cole dashboard", docs_url=None, redoc_url=None, openapi_url=None)
     signer = TokenSigner(settings.secret, settings.token_ttl_s)
@@ -39,6 +42,13 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
             raise HTTPException(401, "login required", headers={"WWW-Authenticate": "Bearer"})
 
     app.state.require_auth = require_auth       # 11C+ routers reuse this
+
+    @app.middleware("http")
+    async def no_cache(request: Request, call_next):
+        resp = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"      # live data and tokens must never be cached
+        return resp
 
     @app.get("/api/health")
     def health():
@@ -59,4 +69,5 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
     def me(user: dict = Depends(require_auth)):
         return {"ok": True, "user": user.get("sub")}
 
+    register_read_routes(app, require_auth, commands_path, verification_config)
     return app
