@@ -1,0 +1,31 @@
+# Secrets / local env
+.env
+*.env.local
+
+# Databases (local state, never committed)
+pc/data/*.db
+pi/data/*.db
+
+# Model weights (large, downloaded separately — see docs/PROGRESS.md)
+pc/data/models/
+pc/data/wakeword/*.onnx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Node / frontend
+node_modules/
+pc/app/dashboard_frontend/dist/
+pc/app/dashboard_frontend/.vite/
+
+# OS / editor
+.DS_Store
+.vscode/
+*.swp
+
+# Logs
+*.log

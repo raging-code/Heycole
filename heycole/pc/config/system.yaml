@@ -1,0 +1,54 @@
+# PC-side configuration
+# Values here are placeholders filled in across later patches.
+
+pi_connection:
+  host: "192.168.1.XXX"   # PLACEHOLDER — set to your Raspberry Pi's LAN IP
+  port: 8420
+  timeout_seconds: 2.0
+  retry_attempts: 3
+  # If unreachable after retries, PC enters PI_UNREACHABLE state
+  # (Section 6.5 / 11 of the plan) — hardware commands rejected,
+  # voice/AI continues.
+
+wakeword:
+  phrase: "hey cole"
+  model_path: "./data/wakeword/hey_cole.onnx"   # set after Phase 4 training
+
+asr:
+  primary_model: "qwen3-asr-0.6b"
+  fallback_model: "whisper.cpp-multilingual"
+  model_dir: "./data/models/asr/"
+
+llm:
+  model: "qwen3.5-2b-q4_k_m"
+  model_dir: "./data/models/llm/"
+  runtime: "llama.cpp"
+
+tts:
+  engine: "piper"
+  voice_dir: "./data/models/tts/"
+
+verification:
+  # Two-tier confidence bands (Section 6.2). Tune during Phase 5
+  # against real enrollment/rejection samples — these are starting
+  # placeholders, NOT final values.
+  very_low_confidence_max: 0.35   # below this: retry, no counter increment
+  medium_low_confidence_max: 0.70 # 0.35–0.70: counts as failed attempt
+  acceptance_threshold: 0.70      # at/above: owner recognized
+  consecutive_failures_to_lock: 3
+
+security:
+  credentials_db: "./data/credentials.db"
+  # Admin password + recovery code hashes live ONLY here.
+  # Never referenced by commands.db, conversation.db, or system.db.
+
+databases:
+  voice_auth: "./data/voice_auth.db"
+  commands: "./data/commands.db"
+  conversation: "./data/conversation.db"
+  system: "./data/system.db"
+  activity: "./data/activity.db"
+
+dashboard:
+  host: "0.0.0.0"
+  port: 8000

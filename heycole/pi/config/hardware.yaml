@@ -1,0 +1,25 @@
+# Raspberry Pi 5 hardware configuration
+# Filled in during Phase 2 (LED/buzzer circuit build).
+# GPIO pin numbers below are PLACEHOLDERS — confirm against your actual
+# wiring before Part 2's patch is applied, per Section 8.1 of the plan
+# ("Confirm actual GPIO pin assignments and driver current before wiring").
+
+gpio:
+  led_1: 17      # PLACEHOLDER — confirm before wiring
+  led_2: 27      # PLACEHOLDER — confirm before wiring
+  led_3: 22      # PLACEHOLDER — confirm before wiring
+  buzzer: 23     # PLACEHOLDER — confirm before wiring; passive buzzer recommended
+
+buzzer:
+  type: passive            # passive recommended for variable-pitch siren (Section 8.1)
+  max_duration_seconds: 10 # safety cutoff — buzzer must auto-stop (Section 11)
+
+safety:
+  initialize_outputs_off_on_boot: true
+  initialize_outputs_off_on_service_failure: true
+
+network:
+  host: "0.0.0.0"   # FastAPI binds to all interfaces on the Pi's LAN
+  port: 8420
+  # No internet-facing exposure. This service must only be reachable
+  # from the PC on the local network (Section 7 clarification).

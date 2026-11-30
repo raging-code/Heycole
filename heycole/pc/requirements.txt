@@ -1,0 +1,43 @@
+# Hey Cole — PC requirements
+# Grouped by which patch introduces the need. Install incrementally as
+# patches land, or all at once if you'd rather set up the full env now.
+
+# --- Part 3: hardware client ---
+httpx>=0.27
+pydantic>=2.7
+PyYAML>=6.0
+
+# --- Part 4: audio pipeline ---
+sounddevice>=0.4.6
+numpy>=1.26
+
+# --- Part 5: wake word ---
+openwakeword>=0.6.0
+
+# --- Part 6: speaker verification ---
+speechbrain>=1.0.0
+torch>=2.2
+torchaudio>=2.2
+
+# --- Part 7: credentials ---
+argon2-cffi>=23.1.0
+
+# --- Part 8: command learning ---
+rapidfuzz>=3.9
+
+# --- Part 9: ASR + LLM ---
+llama-cpp-python>=0.2.0
+# Qwen3-ASR and Qwen3.5 model weights are downloaded separately,
+# not via pip — see docs/PROGRESS.md notes once Part 9 lands.
+
+# --- Part 10: TTS ---
+piper-tts>=1.2.0
+
+# --- Part 11: dashboard backend ---
+fastapi>=0.111
+uvicorn[standard]>=0.30
+websockets>=12.0
+
+# --- Testing ---
+pytest>=8.0
+pytest-asyncio>=0.23

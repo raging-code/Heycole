@@ -1,0 +1,21 @@
+{
+  "$comment": "Single source of truth for the allowed hardware action set (Section 2.1 of the plan). The PC-side Pydantic validator and the Pi-side FastAPI allowlist both derive from this file, so they can never drift apart. Part 2 and Part 3 patches will generate language-specific copies of this schema (pc/app/validator and pi/app) from this file — do not hand-edit the generated copies once patches exist.",
+  "devices": {
+    "led_1": {
+      "actions": ["on", "off", "toggle", "blink"]
+    },
+    "led_2": {
+      "actions": ["on", "off", "toggle", "blink"]
+    },
+    "led_3": {
+      "actions": ["on", "off", "toggle", "blink"]
+    },
+    "all_leds": {
+      "actions": ["all_on", "all_off", "blink_all"]
+    },
+    "buzzer": {
+      "actions": ["beep", "repeated_beep", "siren", "stop"]
+    }
+  },
+  "execution_boundary": "The AI may interpret and propose actions, but must never execute arbitrary Python, shell, or GPIO code. Only entries in this schema are valid action requests."
+}

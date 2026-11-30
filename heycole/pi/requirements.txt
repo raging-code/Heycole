@@ -1,0 +1,14 @@
+# Hey Cole — Raspberry Pi 5 requirements
+# Deliberately minimal. Per the technical plan (Section 3.2), the Pi
+# runs ONLY the hardware actuator service — no AI, no model weights.
+# This is what makes the 2GB Pi 5 sufficient.
+
+fastapi>=0.111
+uvicorn[standard]>=0.30
+gpiozero>=2.0
+lgpio>=0.2.2
+pydantic>=2.7
+PyYAML>=6.0
+
+# --- Testing ---
+pytest>=8.0
