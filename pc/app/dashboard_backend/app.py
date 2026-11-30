@@ -5,10 +5,13 @@ Endpoints (more arrive in 11D-11E):
     POST /api/login    {"password": "..."} -> {"token": "...", "expires_in": seconds}
     GET  /api/me       needs  Authorization: Bearer <token>
     GET  /api/status, /api/commands, /api/verification, /api/activity   read-only, see routes_read.py (11C)
+    POST/PUT/PATCH/DELETE /api/commands...   add, edit, enable/disable, delete, reset (11E, routes_write.py)
+    GET/POST /api/hardware...                test actions through the PC's validator and Pi client (11E)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
@@ -18,6 +21,7 @@ from ..activity import ActivityLog, EventBus
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
 from .live import register_live_routes
 from .routes_read import register_read_routes
+from .routes_write import register_write_routes
 from .settings import DashboardSettings, load_settings
 
 
@@ -27,9 +31,22 @@ class LoginBody(BaseModel):
 
 def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[EventBus] = None,
                activity: Optional[ActivityLog] = None, limiter: Optional[LoginLimiter] = None,
-               commands_path=None, verification_config=None) -> FastAPI:
+               commands_path=None, verification_config=None, interpreter_config=None,
+               hardware=None, hardware_loader=None, hardware_limiter=None) -> FastAPI:
     settings = settings or load_settings()
-    app = FastAPI(title="Hey Cole dashboard", docs_url=None, redoc_url=None, openapi_url=None)
+    holder = {}
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        yield
+        client = holder.get("client")                # close the Pi connection when the server stops
+        if client is not None:
+            try:
+                await client.aclose()
+            except Exception:
+                pass
+
+    app = FastAPI(title="Hey Cole dashboard", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     signer = TokenSigner(settings.secret, settings.token_ttl_s)
     limiter = limiter or LoginLimiter()
     app.state.settings, app.state.bus, app.state.activity = settings, bus, activity
@@ -73,5 +90,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
         return {"ok": True, "user": user.get("sub")}
 
     register_read_routes(app, require_auth, commands_path, verification_config)
+    holder = register_write_routes(app, require_auth, commands_path, interpreter_config,
+                                   hardware, hardware_loader, hardware_limiter)
     register_live_routes(app)
     return app

@@ -20,12 +20,15 @@ from ..verification.embedder import model_present
 from ..verification.store import VoiceAuthStore
 
 
+def _command_item(c) -> Dict[str, Any]:
+    return {"phrase": c.phrase, "display": c.display, "use_count": c.use_count, "enabled": c.enabled,
+            "actions": [{"device": a.device, "action": a.action} for a in c.actions]}
+
+
 def _commands_view(path) -> Dict[str, Any]:
     store = CommandStore(path)
     try:
-        items = [{"phrase": c.phrase, "display": c.display, "use_count": c.use_count,
-                  "actions": [{"device": a.device, "action": a.action} for a in c.actions]}
-                 for c in store.list()]
+        items = [_command_item(c) for c in store.list(include_disabled=True)]   # the dashboard shows disabled ones too
     finally:
         store.close()
     return {"count": len(items), "items": items}

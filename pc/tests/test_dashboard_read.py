@@ -141,6 +141,8 @@ def test_read_endpoints_are_get_only(tmp_path, log):
     c, h = make(tmp_path, log)
     for path in ["/api/status", "/api/commands", "/api/verification", "/api/activity"]:
         for method in ("post", "put", "delete", "patch"):
+            if path == "/api/commands" and method == "post":
+                continue                      # adding a command is a write route (11E, see test_dashboard_write.py)
             assert getattr(c, method)(path, headers=h).status_code == 405
 
 

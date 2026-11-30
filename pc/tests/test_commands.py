@@ -146,7 +146,7 @@ def test_tampered_rows_are_ignored_not_executed(tmp_path):
     s.close()
     db = sqlite3.connect(path)
     db.execute("UPDATE commands SET actions=?", (json.dumps([{"device": "led_1", "action": "explode"}]),))
-    db.execute("INSERT INTO commands VALUES('junk','junk','not json',0,0,NULL)")
+    db.execute("INSERT INTO commands(phrase, display, actions, created, use_count) VALUES('junk','junk','not json',0,0)")
     db.commit()
     db.close()
     s = CommandStore(path)

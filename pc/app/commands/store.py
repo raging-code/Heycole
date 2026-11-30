@@ -33,6 +33,7 @@ class LearnedCommand:
     display: str                      # as it is spoken back
     actions: Tuple[HardwareAction, ...]
     use_count: int = 0
+    enabled: bool = True              # a disabled command stays saved but Cole never runs it (dashboard, 11E)
 
 
 def default_db_path(path=None) -> Path:
@@ -57,15 +58,31 @@ class CommandStore:
         self._db.execute(
             "CREATE TABLE IF NOT EXISTS commands ("
             " phrase TEXT PRIMARY KEY, display TEXT NOT NULL, actions TEXT NOT NULL,"
-            " created REAL NOT NULL, use_count INTEGER NOT NULL DEFAULT 0, last_used REAL)")
+            " created REAL NOT NULL, use_count INTEGER NOT NULL DEFAULT 0, last_used REAL,"
+            " enabled INTEGER NOT NULL DEFAULT 1)")
+        self._migrate()
         self._db.commit()
+
+    def _migrate(self) -> None:
+        """Databases made before 11E have no `enabled` column. Add it (every old command stays enabled)."""
+        def has_column() -> bool:
+            return any(r[1] == "enabled" for r in self._db.execute("PRAGMA table_info(commands)"))
+        if has_column():
+            return
+        try:
+            self._db.execute("ALTER TABLE commands ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1")
+        except sqlite3.OperationalError:
+            if not has_column():            # two programs migrating at once: the other one won, which is fine
+                raise
 
     def close(self) -> None:
         self._db.close()
 
     # ---- write -------------------------------------------------------------
-    def save(self, phrase: str, display: str, actions) -> bool:
-        """Store (or replace) a command. Returns True if it replaced an existing one."""
+    def save(self, phrase: str, display: str, actions, enabled: bool = True) -> bool:
+        """Store (or replace) a command. Returns True if it replaced an existing one.
+
+        Teaching by voice leaves it enabled; the dashboard passes the current state when editing."""
         acts = [validate_action(a) for a in actions]
         if not acts:
             raise CommandStoreError("a command needs at least one action")
@@ -74,9 +91,10 @@ class CommandStore:
             raise CommandStoreError(f"I can only remember {MAX_COMMANDS} commands. Forget one first.")
         payload = json.dumps([{"device": a.device, "action": a.action} for a in acts])
         self._db.execute(
-            "INSERT INTO commands(phrase, display, actions, created) VALUES(?,?,?,?) "
-            "ON CONFLICT(phrase) DO UPDATE SET display=excluded.display, actions=excluded.actions",
-            (phrase, display, payload, time.time()))
+            "INSERT INTO commands(phrase, display, actions, created, enabled) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(phrase) DO UPDATE SET display=excluded.display, actions=excluded.actions, "
+            "enabled=excluded.enabled",
+            (phrase, display, payload, time.time(), 1 if enabled else 0))
         self._db.commit()
         return exists
 
@@ -84,6 +102,18 @@ class CommandStore:
         cur = self._db.execute("DELETE FROM commands WHERE phrase=?", (phrase,))
         self._db.commit()
         return cur.rowcount > 0
+
+    def set_enabled(self, phrase: str, enabled: bool) -> bool:
+        """Turn a command on or off without losing it. False if there is no such command."""
+        cur = self._db.execute("UPDATE commands SET enabled=? WHERE phrase=?", (1 if enabled else 0, phrase))
+        self._db.commit()
+        return cur.rowcount > 0
+
+    def reset(self) -> int:
+        """Delete EVERY learned command (and only commands). Returns how many rows were removed."""
+        cur = self._db.execute("DELETE FROM commands")
+        self._db.commit()
+        return cur.rowcount
 
     def mark_used(self, phrase: str) -> None:
         self._db.execute("UPDATE commands SET use_count=use_count+1, last_used=? WHERE phrase=?", (time.time(), phrase))
@@ -95,17 +125,21 @@ class CommandStore:
 
     @staticmethod
     def _row(row) -> Optional[LearnedCommand]:
-        phrase, display, raw, uses = row
+        phrase, display, raw, uses, enabled = row
         try:
             acts = tuple(validate_action(a) for a in json.loads(raw))
         except (ValueError, TypeError, ActionValidationError):
             return None          # damaged or no-longer-allowed row: ignored, never executed
-        return LearnedCommand(phrase, display, acts, uses) if acts else None
+        return LearnedCommand(phrase, display, acts, uses, bool(enabled)) if acts else None
 
-    def get(self, phrase: str) -> Optional[LearnedCommand]:
-        row = self._db.execute("SELECT phrase, display, actions, use_count FROM commands WHERE phrase=?", (phrase,)).fetchone()
-        return self._row(row) if row else None
+    _COLS = "phrase, display, actions, use_count, enabled"
 
-    def list(self) -> List[LearnedCommand]:
-        rows = self._db.execute("SELECT phrase, display, actions, use_count FROM commands ORDER BY created").fetchall()
-        return [c for c in (self._row(r) for r in rows) if c]
+    def get(self, phrase: str, include_disabled: bool = False) -> Optional[LearnedCommand]:
+        """The command for `phrase`. Disabled ones are hidden unless include_disabled (voice never sees them)."""
+        row = self._db.execute(f"SELECT {self._COLS} FROM commands WHERE phrase=?", (phrase,)).fetchone()
+        cmd = self._row(row) if row else None
+        return cmd if cmd and (cmd.enabled or include_disabled) else None
+
+    def list(self, include_disabled: bool = False) -> List[LearnedCommand]:
+        rows = self._db.execute(f"SELECT {self._COLS} FROM commands ORDER BY created").fetchall()
+        return [c for c in (self._row(r) for r in rows) if c and (c.enabled or include_disabled)]
