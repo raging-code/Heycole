@@ -6,15 +6,15 @@ column yourself as you run each patch.
 | Part | Description                                      | Status      |
 |------|---------------------------------------------------|-------------|
 | 1    | Repo skeleton (this zip)                          | ✅ Delivered |
-| 2    | Pi: FastAPI hardware service + GPIO + allowlist   | ✅ Applied (verify on Pi) |
-| 3    | PC: hardware client + connection handling          | ✅ Applied (verify against Pi) |
-| 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Applied (verify on PC) |
-| 5    | PC: wake-word integration                           | ✅ Applied (placeholder wake word) |
-| 6    | PC: speaker verification + confidence bands        | ✅ Applied (tune threshold) |
+| 2    | Pi: FastAPI hardware service + GPIO + allowlist   | ✅ Verified on Pi (starts on boot via systemd) |
+| 3    | PC: hardware client + connection handling          | ✅ Verified against Pi |
+| 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Verified |
+| 5    | PC: wake-word integration                           | ✅ Working (placeholder `hey_jarvis`; train `hey_cole.onnx`) |
+| 6    | PC: speaker verification + confidence bands        | ✅ Working (threshold may need tuning: one false reject) |
 | 7    | PC: credentials + offline recovery code             | ⏭ Skipped (school lab) |
-| 8    | PC: command learning database                       | ⬜ Not started |
-| 9    | PC: LLM + ASR integration                            | 🟡 ASR + rule-based interpreter done; LLM optional |
-| 10   | PC: TTS + full voice loop                            | ⬜ Not started |
+| 8    | PC: command learning database                       | ✅ Applied (patch_08; run tests + try by voice) |
+| 9    | PC: LLM + ASR integration                            | ✅ ASR + rule-based interpreter done; LLM optional |
+| 10   | PC: TTS + full voice loop                            | ✅ Verified (PowerShell voice; `pip install pywin32` optional) |
 | 11   | PC: dashboard backend + frontend scaffold           | ⬜ Not started |
 | 12   | PC: dashboard pages + mini-bot states                | ⬜ Not started |
 

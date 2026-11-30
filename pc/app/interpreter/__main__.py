@@ -27,24 +27,35 @@ def show(r: Interpretation) -> None:
 
 
 def cmd_one(cfg, text):
-    show(interpret(text, cfg))
+    from ..commands import CommandStore, understand
+    store = CommandStore()
+    try:
+        show(understand(text, cfg, store))
+    finally:
+        store.close()
     return 0
 
 
 def cmd_shell(cfg):
-    print("Type a command (empty line to quit).")
-    while True:
-        try:
-            line = input("> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
-        if not line:
-            return 0
-        show(interpret(line, cfg))
+    from ..commands import CommandStore, understand
+    store = CommandStore()
+    print("Type a command (empty line to quit). You can teach one too: when I say party mode, blink all lights.")
+    try:
+        while True:
+            try:
+                line = input("> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return 0
+            if not line:
+                return 0
+            show(understand(line, cfg, store))
+    finally:
+        store.close()
 
 
 def cmd_listen(cfg, a):
+    from ..commands import CommandStore, understand
     from ..asr import Outcome, Transcriber, VoiceInput, load_asr_config
     from ..asr.wake_phrase import strip_wake_phrase
     from ..asr.wake_trim import trim_command
@@ -85,6 +96,7 @@ def cmd_listen(cfg, a):
     if a.mute:
         tcfg.enabled = False
     speaker = Speaker(tcfg, pipeline=pipe)
+    store = CommandStore()                   # learned phrases (commands.db)
     loop = asyncio.new_event_loop()          # one event loop for the whole session
     client = None
     if not a.dry_run:
@@ -115,7 +127,7 @@ def cmd_listen(cfg, a):
                     continue
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, scfg.wake_phrase_names)
             print(f'  HEARD   "{text}"')
-            result = interpret(text, cfg)
+            result = understand(text, cfg, store)
             show(result)
             if client is None:
                 reply = result.reply
@@ -128,6 +140,7 @@ def cmd_listen(cfg, a):
         print("\nStopped.")
     finally:
         pipe.stop()
+        store.close()
         if client is not None:
             loop.run_until_complete(client.aclose())
         loop.close()

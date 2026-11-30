@@ -29,6 +29,7 @@ class Kind(str, enum.Enum):
     STATUS = "status"          # the user asked what is on / the state of the hardware
     AMBIGUOUS = "ambiguous"    # understood part of it; `reply` asks the one thing that is missing
     UNKNOWN = "unknown"        # not a hardware command this system supports
+    MEMORY = "memory"          # teach / forget / list learned commands (Part 8): nothing is sent to the Pi
 
 
 @dataclass(frozen=True)
