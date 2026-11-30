@@ -27,6 +27,7 @@ argon2-cffi>=23.1.0
 rapidfuzz>=3.9
 
 # --- Part 9: ASR + LLM ---
+faster-whisper>=1.0.0     # speech-to-text (Part 9a)
 llama-cpp-python>=0.2.0
 # Qwen3-ASR and Qwen3.5 model weights are downloaded separately,
 # not via pip — see docs/PROGRESS.md notes once Part 9 lands.

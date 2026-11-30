@@ -26,6 +26,15 @@ asr:
   primary_model: "qwen3-asr-0.6b"
   fallback_model: "whisper.cpp-multilingual"
   model_dir: "./data/models/asr/"
+  # --- added by Part 9a (primary_model / fallback_model above are no longer used) ---
+  engine: faster-whisper
+  model_size: small.en          # tiny.en | base.en | small.en | medium.en; multilingual: small, medium
+  language: en                  # null = auto-detect (needs a multilingual model)
+  device: cpu
+  compute_type: int8
+  beam_size: 1                  # 1 = fastest, 5 = slightly more accurate
+  wake_phrase_names: [cole, coal, kohl, col, jarvis]   # how the wake word may be transcribed (stripped from commands)
+  # initial_prompt: "..."       # optional vocabulary hint for Whisper; see docs/PART9A.md
 
 llm:
   model: "qwen3.5-2b-q4_k_m"
@@ -42,7 +51,7 @@ verification:
   # placeholders, NOT final values.
   very_low_confidence_max: 0.35   # below this: retry, no counter increment
   medium_low_confidence_max: 0.70 # 0.35–0.70: counts as failed attempt
-  acceptance_threshold: 0.70      # at/above: owner recognized
+  acceptance_threshold: 0.40      # at/above: owner recognized
   consecutive_failures_to_lock: 3
   # --- added by Part 6 ---
   # NOTE: very_low_confidence_max / medium_low_confidence_max above are no longer used: the

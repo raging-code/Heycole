@@ -11,9 +11,9 @@ column yourself as you run each patch.
 | 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Applied (verify on PC) |
 | 5    | PC: wake-word integration                           | ✅ Applied (placeholder wake word) |
 | 6    | PC: speaker verification + confidence bands        | ✅ Applied (tune threshold) |
-| 7    | PC: credentials + offline recovery code             | ⬜ Not started |
+| 7    | PC: credentials + offline recovery code             | ⏭ Skipped (school lab) |
 | 8    | PC: command learning database                       | ⬜ Not started |
-| 9    | PC: LLM + ASR integration                            | ⬜ Not started |
+| 9    | PC: LLM + ASR integration                            | 🟡 ASR done, LLM pending |
 | 10   | PC: TTS + full voice loop                            | ⬜ Not started |
 | 11   | PC: dashboard backend + frontend scaffold           | ⬜ Not started |
 | 12   | PC: dashboard pages + mini-bot states                | ⬜ Not started |
