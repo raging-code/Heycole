@@ -36,6 +36,7 @@ class CommandUtterance:
     wake: WakeEvent
     followup: bool               # True = spoken after a wake-word-only utterance
     seconds_after_wake: float    # speech after the wake word (0 for follow-ups: all of it counts)
+    wake_offset_s: float = 0.0   # seconds from the start of the utterance audio to the wake detection (0 = unknown / follow-up)
 
 
 class WakeGate:
@@ -97,7 +98,9 @@ class WakeGate:
                 after = max(0.0, (utt.end_frame - wake.frame) * self._frame_s - tail)
                 if after >= self._cfg.min_command_after_wake_seconds:
                     self._set_armed(None)
-                    return CommandUtterance(utt, wake, followup=False, seconds_after_wake=after)
+                    offset = max(0.0, (wake.frame - utt.start_frame + 1) * self._frame_s)
+                    return CommandUtterance(utt, wake, followup=False, seconds_after_wake=after,
+                                            wake_offset_s=offset)
                 # wake word on its own: stay armed for the follow-up
                 until = utt.end_frame + int(self._cfg.listen_window_seconds / self._frame_s)
                 self._set_armed(until, wake)

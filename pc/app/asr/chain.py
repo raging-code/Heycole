@@ -16,6 +16,7 @@ from typing import Optional
 from ..verification import AttemptTracker, Band, VerificationResult
 from .transcriber import Transcript, Transcriber
 from .wake_phrase import strip_wake_phrase
+from .wake_trim import trim_command
 
 
 class Outcome(str, enum.Enum):
@@ -35,22 +36,29 @@ class CommandOutcome:
     locked: bool
     verification: VerificationResult
     transcript: Optional[Transcript] = None
+    cut_s: float = 0.0             # seconds of wake word removed from the start of the audio (0 = none)
 
 
 class VoiceInput:
-    def __init__(self, verifier, tracker: AttemptTracker, transcriber: Transcriber, wake_names):
+    def __init__(self, verifier, tracker: AttemptTracker, transcriber: Transcriber, wake_names,
+                 trim: bool = True, trim_before_s: float = 0.30, trim_after_s: float = 0.10):
         self.verifier = verifier
         self.tracker = tracker
         self.transcriber = transcriber
         self.wake_names = list(wake_names)
+        self.trim = trim
+        self.trim_before_s = trim_before_s
+        self.trim_after_s = trim_after_s
 
     def process(self, cmd) -> CommandOutcome:
         utt = cmd.utterance
         r = self.verifier.verify_utterance(utt)
         locked = self.tracker.record(r)
 
+        cut = 0.0
+
         def out(kind, hint, text="", tr=None):
-            return CommandOutcome(kind, text, hint, self.tracker.locked, r, tr)
+            return CommandOutcome(kind, text, hint, self.tracker.locked, r, tr, cut)
 
         if r.band is Band.NOT_ENROLLED:
             return out(Outcome.NOT_ENROLLED, "Your voice is not enrolled yet.")
@@ -60,7 +68,13 @@ class VoiceInput:
             if locked:
                 return out(Outcome.LOCKED, "Too many failed attempts. I am locked.")
             return out(Outcome.REJECTED, "I don't recognise that voice.")
-        tr = self.transcriber.transcribe(utt.audio, utt.sample_rate)
+        # The speaker check above used the WHOLE utterance (more audio = a more reliable score).
+        # Only the transcription gets the audio with the wake word cut off.
+        audio = utt.audio
+        if self.trim:
+            t = trim_command(cmd, self.trim_before_s, self.trim_after_s)
+            audio, cut = t.audio, t.cut_s
+        tr = self.transcriber.transcribe(audio, utt.sample_rate)
         if not tr.ok:
             return out(Outcome.NO_SPEECH, "Sorry, I didn't catch that.", tr=tr)
         text = tr.text if getattr(cmd, "followup", False) else strip_wake_phrase(tr.text, self.wake_names)

@@ -34,6 +34,10 @@ class ASRConfig:
     min_audio_seconds: float = 0.3
     # How the wake word may be transcribed (stripped from the start of a command)
     wake_phrase_names: List[str] = field(default_factory=lambda: ["cole", "coal", "kohl", "col", "jarvis"])
+    # Cut the wake word off the audio (using the wake detector's timing) before transcribing
+    wake_trim: bool = True
+    wake_trim_before_s: float = 0.30      # look for the gap this far before the detection point...
+    wake_trim_after_s: float = 0.10       # ...and this far after it
     model_dir: str = "./data/models/asr/"
     # Legacy keys from the Part 1 skeleton (Qwen3-ASR / whisper.cpp). Accepted, ignored.
     primary_model: Optional[str] = None
@@ -71,5 +75,7 @@ def validate(cfg: ASRConfig) -> None:
         raise ASRConfigError("asr.no_speech_threshold must be in (0, 1]")
     if cfg.min_audio_seconds <= 0:
         raise ASRConfigError("asr.min_audio_seconds must be positive")
+    if cfg.wake_trim_before_s < 0 or cfg.wake_trim_after_s < 0:
+        raise ASRConfigError("asr.wake_trim_before_s and asr.wake_trim_after_s must not be negative")
     if not cfg.wake_phrase_names:
         raise ASRConfigError("asr.wake_phrase_names must not be empty")

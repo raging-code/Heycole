@@ -6,9 +6,11 @@
     python -m app.asr listen          full chain: wake word -> your voice check -> text
 
 Options for listen: --input N|name   --vad silero|energy   --no-verify (skip the voice check)
+                    --save (write each command's full and wake-word-trimmed audio to data/audio_debug)
 """
 import argparse
 import sys
+import time
 
 from ..audio.config import load_audio_config
 from ..audio.devices import AudioUnavailable, DeviceNotFound
@@ -17,6 +19,7 @@ from .chain import Outcome, VoiceInput
 from .config import ASRConfigError, load_asr_config
 from .transcriber import ASRModelMissing, FasterWhisperBackend, Transcriber, model_present
 from .wake_phrase import strip_wake_phrase
+from .wake_trim import trim_command
 from .wavfile import read_wav_16k
 
 
@@ -50,6 +53,25 @@ def cmd_file(cfg, a):
     return 0
 
 
+def _cut_note(cut_s, utt):
+    return f"   [wake word cut: {cut_s:.2f} s of {utt.duration_s:.2f} s]" if cut_s > 0 else ""
+
+
+def _save_debug(acfg, utt, cmd, cfg):
+    """Write the full utterance and the trimmed audio so you can listen to where the cut fell."""
+    from pathlib import Path
+
+    from ..audio.config import PC_ROOT
+    from ..audio.wavio import save_wav
+    base = Path(acfg.debug_dir)
+    base = base if base.is_absolute() else PC_ROOT / base
+    stamp = time.strftime("%H%M%S")
+    save_wav(base / f"trim_{stamp}_full.wav", utt.audio, utt.sample_rate)
+    t = trim_command(cmd, cfg.wake_trim_before_s, cfg.wake_trim_after_s)
+    save_wav(base / f"trim_{stamp}_cut.wav", t.audio, utt.sample_rate)
+    print(f"  saved trim_{stamp}_full.wav and trim_{stamp}_cut.wav in {base}  (cut method: {t.method})")
+
+
 def cmd_listen(cfg, a):
     from ..verification import (AttemptTracker, EcapaEmbedder, SpeakerVerifier, VoiceAuthStore,
                                 load_verification_config)
@@ -76,7 +98,9 @@ def cmd_listen(cfg, a):
     det = WakeWordDetector.from_config(load_wakeword_config())
     pipe = AudioPipeline(acfg)
     gate = WakeGate(pipe, det, acfg, on_wake=lambda ev: print(f"\n[wake] score {ev.score:.2f}"))
-    vi = VoiceInput(verifier, tracker, transcriber, cfg.wake_phrase_names) if verifier else None
+    vi = (VoiceInput(verifier, tracker, transcriber, cfg.wake_phrase_names, trim=cfg.wake_trim,
+                     trim_before_s=cfg.wake_trim_before_s, trim_after_s=cfg.wake_trim_after_s)
+          if verifier else None)
     print(det.description)
     print("Say the wake phrase and a command. Ctrl+C to stop.")
     pipe.start()
@@ -85,18 +109,26 @@ def cmd_listen(cfg, a):
             cmd = gate.get_command(timeout=0.5)
             if not cmd:
                 continue
+            u = cmd.utterance
+            if a.save:
+                _save_debug(acfg, u, cmd, cfg)
             if vi:
                 o = vi.process(cmd)
                 score = "" if o.verification.score is None else f" (voice score {o.verification.score:.2f})"
                 if o.kind is Outcome.COMMAND:
-                    print(f'  COMMAND: "{o.text}"{score}   [{o.transcript.processing_s:.2f} s]')
+                    print(f'  COMMAND: "{o.text}"{score}   [{o.transcript.processing_s:.2f} s]{_cut_note(o.cut_s, u)}')
+                    if o.transcript.text != o.text:
+                        print(f'           (Whisper heard: "{o.transcript.text}")')
                 else:
                     print(f"  {o.kind.value.upper()}: {o.hint}{score}")
             else:
-                u = cmd.utterance
-                tr = transcriber.transcribe(u.audio, u.sample_rate)
+                t = (trim_command(cmd, cfg.wake_trim_before_s, cfg.wake_trim_after_s) if cfg.wake_trim
+                     else None)
+                audio = t.audio if t else u.audio
+                tr = transcriber.transcribe(audio, u.sample_rate)
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, cfg.wake_phrase_names)
-                print(f'  COMMAND: "{text}"   [{tr.processing_s:.2f} s]' if tr.ok else f"  (nothing usable: {tr.reason})")
+                print(f'  COMMAND: "{text}"   [{tr.processing_s:.2f} s]{_cut_note(t.cut_s if t else 0.0, u)}'
+                      if tr.ok else f"  (nothing usable: {tr.reason})")
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
@@ -115,6 +147,7 @@ def main(argv=None):
     ap.add_argument("--input")
     ap.add_argument("--vad", choices=["silero", "energy"])
     ap.add_argument("--no-verify", action="store_true")
+    ap.add_argument("--save", action="store_true")
     a = ap.parse_args(argv)
     try:
         return COMMANDS[a.command](load_asr_config(), a)
