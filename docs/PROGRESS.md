@@ -28,6 +28,7 @@ column yourself as you run each patch.
 | 14c  | PC: more spellings of the wake name | Applied (docs/PART14C.md) |
 | 14d  | PC: goal / gold / cold as wake name spellings | Applied (docs/PART14D.md) |
 | 15   | PC: faster replies (fast path, shorter silence, timing line) | Applied (docs/PART15.md) |
+| 16   | PC: one-word wake spellings (HECOL), slow-path diagnostic | Applied (docs/PART16.md) |
 
 ## Notes
 

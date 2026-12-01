@@ -200,6 +200,8 @@ def cmd_listen(cfg, a):
             speaker.say(reply)
             if wcfg.phrase_debug:
                 path = getattr(vi, "last_path", "-") if vi else "no voice check"
+                if vi and getattr(vi, "last_fast_text", ""):
+                    print(f'  fast model heard "{vi.last_fast_text}" (not a clear action, so the full model ran)')
                 print(f"  timing  listen+check+text {t_proc:.1f} s ({path}), act {t_act:.1f} s, speak {time.perf_counter() - t_say:.1f} s")
             ev.idle(rep)
     except KeyboardInterrupt:

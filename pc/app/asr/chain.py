@@ -46,6 +46,7 @@ class VoiceInput:
         self.verifier = verifier
         self.fast_transcriber = fast_transcriber   # Part 15: small model tried first (after the speaker check)
         self.fast_accept = fast_accept             # Part 15: fn(text) -> True when that text is a clear action
+        self.last_fast_text = ""                   # Part 16: what the small model heard when its text was not used
         self.last_path = "full"                    # Part 15: "fast" | "full" | "reused" (for the timing line)
         self.tracker = tracker
         self.transcriber = transcriber
@@ -83,6 +84,7 @@ class VoiceInput:
             t = trim_command(cmd, self.trim_before_s, self.trim_after_s)
             audio, cut = t.audio, t.cut_s
         self.last_path = "reused" if tr is not None else "full"
+        self.last_fast_text = ""
         if tr is None:
             tr = self._fast(cmd, audio, utt.sample_rate)
             if tr is not None:
@@ -107,7 +109,11 @@ class VoiceInput:
         if not getattr(ft, "ok", False):
             return None
         text = ft.text if getattr(cmd, "followup", False) else strip_wake_phrase(ft.text, self.wake_names)
+        self.last_fast_text = text
         try:
-            return ft if text and self.fast_accept(text) else None
+            if text and self.fast_accept(text):
+                self.last_fast_text = ""
+                return ft
+            return None
         except Exception:
             return None

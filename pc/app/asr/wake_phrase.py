@@ -18,8 +18,10 @@ def strip_wake_phrase(text: str, names: Iterable[str]) -> str:
     alt = "|".join(re.escape(n) for n in names)
     greet = "|".join(GREETINGS)
     with_greeting = re.compile(rf"^\W*(?:{greet})\b[\W_]*(?:{alt})\b[\W_]*", re.IGNORECASE)
+    # Part 16: the model sometimes writes greeting + name as ONE word ("HECOL", "Hekohl", "FECOL")
+    fused = re.compile(rf"^\W*(?:hey|hay|he|fe|ha)(?:{alt})\b[\W_]*", re.IGNORECASE)
     name_then_punct = re.compile(rf"^\W*(?:{alt})\b\s*[,.:;!?-]+\s*", re.IGNORECASE)
-    for pat in (with_greeting, name_then_punct):
+    for pat in (with_greeting, fused, name_then_punct):
         m = pat.match(text)
         if m:
             return text[m.end():].strip()
