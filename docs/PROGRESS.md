@@ -23,6 +23,7 @@ column yourself as you run each patch.
 | 13d  | PC: print the voice score in listen | Applied (docs/PART13D.md) |
 | 13e  | PC: Tagalog repairs, listen window fix, one transcription per command | Applied (docs/PART13E.md) |
 | 13f  | PC: split-word paandarin | Applied (docs/PART13F.md) |
+| 14   | PC: small fast model for the wake phrase | Applied (docs/PART14.md; run python -m app.asr download) |
 
 ## Notes
 

@@ -39,6 +39,7 @@ asr:
   initial_prompt: "Hey Cole, pailawin mo ang red LED. Patayin mo ang green LED. Pakislap ang yellow LED. Patayin lahat ng ilaw. Turn on the red LED."
   device: cpu
   compute_type: int8
+  wake_model_size: base         # Part 14: small model that only listens for "Hey Cole" (faster). "" = use model_size. Run: python -m app.asr download
   beam_size: 1                  # 1 = fastest, 5 = slightly more accurate
   wake_phrase_names: [cole, coal, kohl, col, jarvis]   # how the wake word may be transcribed (stripped from commands)
   wake_trim: true               # cut the wake word off the audio before transcribing (Part 9b)

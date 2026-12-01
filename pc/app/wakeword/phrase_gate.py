@@ -71,6 +71,7 @@ class PhraseGate:
         self.on_state = on_state          # "idle" | "awaiting_command"
         self.on_ignored = on_ignored      # called with the text of an utterance that was not for Cole (debug only)
         self.ignored_utterances = 0
+        self.reuse_transcript = True      # Part 14: False when this gate uses a smaller model than the commands do
         self.last_transcribe_s = 0.0      # Part 13e: how long the last transcription took (shown with phrase_debug)
         pipeline.add_reset_hook(self.reset)
 
@@ -145,7 +146,8 @@ class PhraseGate:
         if has_words and not too_short:
             # wake_offset_s stays 0: there is no timing to cut the audio at, so the voice chain transcribes
             # the whole utterance and removes the wake phrase from the TEXT (asr.wake_phrase_names).
-            return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s, transcript=tr)
+            return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s,
+                                    transcript=tr if self.reuse_transcript else None)
         until = utt.end_frame + int(self._cfg.listen_window_seconds / self._frame_s)
         with self._lock:
             self._set_armed(until, wake, utt if self._cfg.phrase_join_fragments else None)

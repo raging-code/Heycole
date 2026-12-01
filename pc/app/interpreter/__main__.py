@@ -101,12 +101,19 @@ def cmd_listen(cfg, a):
         print(f"\n[wake] score {event.score:.2f}")
         ev.wake(rep, event)
 
+    wake_tr = transcriber
+    if phrase_mode and scfg.wake_model_size and scfg.wake_model_size != scfg.model_size:   # Part 14: a faster model just for "Hey Cole"
+        wake_tr = Transcriber(scfg.wake_config())
+        print(f"Loading wake-phrase model ({scfg.wake_model_size}) ...")
+        print(f"  ready in {wake_tr.warmup():.1f} s")
     if phrase_mode:
-        gate = PhraseGate(pipe, transcriber, acfg, wcfg, scfg.wake_phrase_names, on_wake=on_wake,
+        gate = PhraseGate(pipe, wake_tr, acfg, wcfg, scfg.wake_phrase_names, on_wake=on_wake,
                           on_heard=((lambda t, d: print(f'  (heard {d:.1f} s, transcribed in {gate.last_transcribe_s:.1f} s) "{t}"'))
                                     if wcfg.phrase_debug else None))
     else:
         gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
+    if phrase_mode:
+        gate.reuse_transcript = wake_tr is transcriber      # the small model's text is only good enough to find "Hey Cole"
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
                      trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s)
           if verifier else None)

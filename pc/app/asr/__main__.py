@@ -26,6 +26,10 @@ from .wavfile import read_wav_16k
 def cmd_download(cfg, a):
     print(f"Downloading faster-whisper '{cfg.model_size}' into {cfg.model_path()} ...")
     FasterWhisperBackend(cfg).download()
+    if cfg.wake_model_size and cfg.wake_model_size != cfg.model_size:      # Part 14: the small wake-phrase model
+        wcfg = cfg.wake_config()
+        print(f"Downloading faster-whisper '{wcfg.model_size}' (wake phrase) into {wcfg.model_path()} ...")
+        FasterWhisperBackend(wcfg).download()
     print("Done.")
     return 0
 
@@ -34,6 +38,9 @@ def cmd_status(cfg, a):
     ok = model_present(cfg.model_path())
     print(f"Model    : faster-whisper {cfg.model_size}  ({cfg.device}, {cfg.compute_type}, beam {cfg.beam_size})  ->  "
           + ("present" if ok else "NOT downloaded (run: python -m app.asr download)"))
+    if cfg.wake_model_size and cfg.wake_model_size != cfg.model_size:      # Part 14
+        wok = model_present(cfg.wake_config().model_path())
+        print(f"Wake     : faster-whisper {cfg.wake_model_size}  ->  " + ("present" if wok else "NOT downloaded (run: python -m app.asr download)"))
     print(f"Language : {cfg.language or 'auto-detect'}")
     return 0
 
