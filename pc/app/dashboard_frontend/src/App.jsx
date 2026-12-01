@@ -2,10 +2,13 @@ import { useCallback, useState } from "react";
 import { getToken, logout } from "./api.js";
 import Login from "./components/Login.jsx";
 import { useHardware, useHash, useLive, useNow } from "./hooks.js";
+import AiSettings from "./pages/AiSettings.jsx";
 import Commands from "./pages/Commands.jsx";
 import Overview from "./pages/Overview.jsx";
+import System from "./pages/System.jsx";
 import Voice from "./pages/Voice.jsx";
 import "./pages.css";
+import "./pages12c.css";
 
 const PAGES = [
   { id: "overview", label: "Overview" },
@@ -14,15 +17,6 @@ const PAGES = [
   { id: "ai", label: "AI Settings" },
   { id: "system", label: "System Settings" },
 ];
-
-function Soon({ label }) {
-  return (
-    <main className="soon">
-      <h1>{label}</h1>
-      <p className="muted">This page is not built yet. The server side for it is ready.</p>
-    </main>
-  );
-}
 
 function Shell({ token, onSignOut, onAuthLost }) {
   const live = useLive(token, onAuthLost);
@@ -51,7 +45,8 @@ function Shell({ token, onSignOut, onAuthLost }) {
       {page.id === "overview" && <Overview live={live} hw={hw} now={now} onAuthLost={onAuthLost} />}
       {page.id === "voice" && <Voice live={live} now={now} onAuthLost={onAuthLost} />}
       {page.id === "commands" && <Commands live={live} hw={hw} onAuthLost={onAuthLost} />}
-      {(page.id === "ai" || page.id === "system") && <Soon label={page.label} />}
+      {page.id === "ai" && <AiSettings live={live} onAuthLost={onAuthLost} />}
+      {page.id === "system" && <System live={live} hw={hw} now={now} onAuthLost={onAuthLost} />}
     </>
   );
 }
