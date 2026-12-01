@@ -24,7 +24,9 @@ wakeword:
   mode: auto                        # Part 13a: auto = use hey_cole.onnx if it exists, else recognise "hey cole" from speech-to-text
                                     # model = only the trained model (hey_jarvis placeholder until trained); phrase = always speech-to-text
   phrase_max_utterance_seconds: 10.0   # phrase mode: longer speech is skipped without being transcribed
-  phrase_debug: false               # phrase mode: print what was heard when it was not the wake phrase (tuning spellings)
+  phrase_debug: true                # Part 13c: print every transcript as (heard N s) "...". Set false when it works (it prints what was said)
+  phrase_min_command_seconds: 1.0    # Part 13c: a "Hey Cole ..." utterance shorter than this is not a complete command; keep = verification.min_audio_seconds
+  phrase_join_fragments: true        # Part 13c: join "Hey Cole ..." with the next utterance instead of failing with RETRY
 
 asr:
   primary_model: "qwen3-asr-0.6b"
@@ -111,7 +113,7 @@ audio:                        # added by Part 4
   segmenter:
     start_speech_ms: 96       # speech needed to open an utterance
     min_speech_ms: 250        # shorter bursts (clicks, coughs) are discarded
-    end_silence_ms: 700       # silence that closes an utterance - raise if sentences get cut off
+    end_silence_ms: 1200     # silence that closes an utterance - raise if sentences get cut off
     pre_roll_ms: 300          # audio kept from before speech was detected
     max_utterance_seconds: 15
   unmute_tail_ms: 250         # mic stays muted this long after Cole stops speaking

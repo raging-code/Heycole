@@ -22,6 +22,9 @@ import threading
 import time
 from typing import Callable, Iterable, Optional
 
+import numpy as np
+
+from ..audio.segmenter import Utterance
 from .detector import WakeEvent
 from .gate import CommandUtterance
 
@@ -38,11 +41,22 @@ def match_wake_phrase(text: str, names: Iterable[str]) -> Optional[str]:
     return rest if rest != clean else None
 
 
+def join_utterances(first: Utterance, second: Utterance, gap_s: float = 0.2) -> Utterance:
+    """Two pieces of one sentence ("Hey Cole ..." and "... turn on the red light") as one utterance (Part 13c)."""
+    gap = np.zeros(int(gap_s * first.sample_rate), dtype=np.int16)
+    audio = np.concatenate([np.asarray(first.audio, dtype=np.int16), gap, np.asarray(second.audio, dtype=np.int16)])
+    return Utterance(audio=audio, sample_rate=first.sample_rate, started_at=first.started_at,
+                     duration_s=len(audio) / first.sample_rate, reason=second.reason,
+                     speech_ms=first.speech_ms + second.speech_ms,
+                     start_frame=first.start_frame, end_frame=second.end_frame)
+
+
 class PhraseGate:
     def __init__(self, pipeline, transcriber, audio_cfg, cfg, names: Iterable[str],
                  on_wake: Optional[Callable[[WakeEvent], None]] = None,
                  on_state: Optional[Callable[[str], None]] = None,
-                 on_ignored: Optional[Callable[[str], None]] = None):
+                 on_ignored: Optional[Callable[[str], None]] = None,
+                 on_heard: Optional[Callable[[str, float], None]] = None):
         self._pipe = pipeline
         self._tr = transcriber
         self._cfg = cfg
@@ -51,6 +65,8 @@ class PhraseGate:
         self._lock = threading.Lock()
         self._armed_until = -1
         self._armed_wake: Optional[WakeEvent] = None
+        self._armed_utt: Optional[Utterance] = None      # the wake fragment, kept when phrase_join_fragments is on
+        self.on_heard = on_heard          # called with (text, seconds) for EVERY transcribed utterance (debug only)
         self.on_wake = on_wake
         self.on_state = on_state          # "idle" | "awaiting_command"
         self.on_ignored = on_ignored      # called with the text of an utterance that was not for Cole (debug only)
@@ -61,10 +77,12 @@ class PhraseGate:
         with self._lock:
             self._set_armed(None)
 
-    def _set_armed(self, until_frame: Optional[int], wake: Optional[WakeEvent] = None) -> None:
+    def _set_armed(self, until_frame: Optional[int], wake: Optional[WakeEvent] = None,
+                   utt: Optional[Utterance] = None) -> None:
         was = self._armed_until >= 0
         self._armed_until = -1 if until_frame is None else until_frame
         self._armed_wake = wake if until_frame is not None else None
+        self._armed_utt = utt if until_frame is not None else None
         if (until_frame is not None) != was and self.on_state:
             self.on_state("awaiting_command" if until_frame is not None else "idle")
 
@@ -85,14 +103,25 @@ class PhraseGate:
     def _judge(self, utt) -> Optional[CommandUtterance]:
         with self._lock:
             if self._armed_until >= 0 and utt.start_frame <= self._armed_until:
-                wake = self._armed_wake
+                wake, first = self._armed_wake, self._armed_utt
                 self._set_armed(None)
+                if self._cfg.phrase_join_fragments and first is not None:
+                    # Part 13c: hand on "Hey Cole ..." + the rest as ONE utterance. The speaker check gets all of it
+                    # (a short command alone is "too short to recognise your voice") and the voice chain removes the
+                    # wake phrase from the text, exactly as for a sentence said in one breath.
+                    return CommandUtterance(join_utterances(first, utt), wake, followup=False,
+                                            seconds_after_wake=utt.duration_s)
                 return CommandUtterance(utt, wake, followup=True, seconds_after_wake=0.0)
         if utt.duration_s > self._cfg.phrase_max_utterance_seconds:
             self._ignore()                       # a wake phrase plus a command is short: skip long speech unread
             return None
         tr = self._tr.transcribe(utt.audio, utt.sample_rate)      # slow part: outside the lock
         rest = match_wake_phrase(tr.text, self._names) if tr.ok else None
+        if self.on_heard:
+            try:
+                self.on_heard(tr.text if tr.ok else "", utt.duration_s)
+            except Exception:
+                pass
         if rest is None:
             self._ignore(tr.text if tr.ok else "")
             return None
@@ -100,13 +129,16 @@ class PhraseGate:
         log.info("Wake phrase heard")
         if self.on_wake:
             self.on_wake(wake)
-        if re.search(r"\w", rest):
+        has_words = bool(re.search(r"\w", rest))
+        too_short = (self._cfg.phrase_join_fragments and has_words
+                     and utt.duration_s < self._cfg.phrase_min_command_seconds)
+        if has_words and not too_short:
             # wake_offset_s stays 0: there is no timing to cut the audio at, so the voice chain transcribes
             # the whole utterance and removes the wake phrase from the TEXT (asr.wake_phrase_names).
             return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s)
         until = utt.end_frame + int(self._cfg.listen_window_seconds / self._frame_s)
         with self._lock:
-            self._set_armed(until, wake)
+            self._set_armed(until, wake, utt if self._cfg.phrase_join_fragments else None)
         return None
 
     def get_command(self, timeout: Optional[float] = None) -> Optional[CommandUtterance]:

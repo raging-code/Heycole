@@ -34,6 +34,8 @@ class WakeWordConfig:
     mode: str = "model"                     # model | phrase | auto (Part 13a). auto = model if hey_cole.onnx exists, else phrase
     phrase_max_utterance_seconds: float = 10.0   # phrase mode: longer speech is skipped without being transcribed
     phrase_debug: bool = False              # phrase mode: print what was heard when it was NOT the wake phrase
+    phrase_min_command_seconds: float = 0.0     # phrase mode: a "Hey Cole ..." utterance shorter than this is not a complete command (Part 13c)
+    phrase_join_fragments: bool = False         # phrase mode: join "Hey Cole ..." with the next utterance (Part 13c)
 
 
 def load_wakeword_config(path=None) -> WakeWordConfig:
@@ -56,6 +58,8 @@ def load_wakeword_config(path=None) -> WakeWordConfig:
         raise WakeConfigError("wakeword.mode must be 'model', 'phrase' or 'auto'")
     if cfg.phrase_max_utterance_seconds <= 0:
         raise WakeConfigError("wakeword.phrase_max_utterance_seconds must be positive")
+    if cfg.phrase_min_command_seconds < 0:
+        raise WakeConfigError("wakeword.phrase_min_command_seconds must not be negative")
     return cfg
 
 
