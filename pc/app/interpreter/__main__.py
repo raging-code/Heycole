@@ -136,6 +136,10 @@ def cmd_listen(cfg, a):
             if vi:
                 o = vi.process(cmd)
                 ev.voice_check(rep, o)
+                vr = o.verification
+                if vr.score is not None:       # Part 13d: the number behind ACCEPTED / REJECTED
+                    secs = f", {vr.quality.duration_s:.1f} s of audio" if vr.quality else ""
+                    print(f"  voice score {vr.score:.2f} (accepted at {vcfg.acceptance_threshold:.2f} or more{secs})")
                 if o.kind is not Outcome.COMMAND:
                     q = o.verification.quality
                     extra = f" [{q.duration_s:.1f} s of audio]" if o.kind is Outcome.RETRY and q else ""
