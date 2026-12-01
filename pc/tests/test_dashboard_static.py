@@ -102,6 +102,19 @@ def test_api_still_works_and_unknown_api_paths_are_404(tmp_path, dist):
     assert c.get("/api/me").status_code == 401            # protected routes are untouched by the page routes
 
 
+def test_api_docs_paths_stay_off(tmp_path, dist):
+    c = make(tmp_path, dist)
+    for path in ("/docs", "/docs/x", "/redoc", "/openapi.json"):
+        r = c.get(path)
+        assert r.status_code == 404 and "Cole app" not in r.text, path
+
+
+def test_reserved_paths():
+    from app.dashboard_backend.static import is_reserved
+    assert all(is_reserved(p) for p in ("api", "api/x", "docs", "docs/oauth2-redirect", "redoc", "openapi.json"))
+    assert not any(is_reserved(p) for p in ("", "voice", "assets/a.js", "apis", "documents"))
+
+
 def test_missing_build_explains_itself(tmp_path):
     c = make(tmp_path, tmp_path / "not-built")
     r = c.get("/")

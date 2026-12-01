@@ -53,6 +53,15 @@ def safe_file(root: Path, url_path: str) -> Optional[Path]:
         return None
 
 
+# The API documentation pages stay switched off (app.py): these are 404, never the app page.
+RESERVED = frozenset({"docs", "redoc", "openapi.json"})
+
+
+def is_reserved(url_path: str) -> bool:
+    first = url_path.split("/", 1)[0]
+    return url_path == "api" or url_path.startswith("api/") or first in RESERVED
+
+
 def cache_header(url_path: str) -> str:
     return "public, max-age=31536000, immutable" if url_path.startswith("assets/") else "no-cache"
 
@@ -65,7 +74,7 @@ def register_static(app, dist=None) -> None:
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def page(full_path: str):
-        if full_path == "api" or full_path.startswith("api/"):
+        if is_reserved(full_path):
             raise HTTPException(404, "not found")
         index = root / "index.html"
         if not index.is_file():
