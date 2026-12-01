@@ -2,7 +2,10 @@ import { useCallback, useState } from "react";
 import { getToken, logout } from "./api.js";
 import Login from "./components/Login.jsx";
 import { useHardware, useHash, useLive, useNow } from "./hooks.js";
+import Commands from "./pages/Commands.jsx";
 import Overview from "./pages/Overview.jsx";
+import Voice from "./pages/Voice.jsx";
+import "./pages.css";
 
 const PAGES = [
   { id: "overview", label: "Overview" },
@@ -45,11 +48,10 @@ function Shell({ token, onSignOut, onAuthLost }) {
         </span>
         <button type="button" className="link" onClick={onSignOut}>Sign out</button>
       </header>
-      {page.id === "overview" ? (
-        <Overview live={live} hw={hw} now={now} onAuthLost={onAuthLost} />
-      ) : (
-        <Soon label={page.label} />
-      )}
+      {page.id === "overview" && <Overview live={live} hw={hw} now={now} onAuthLost={onAuthLost} />}
+      {page.id === "voice" && <Voice live={live} now={now} onAuthLost={onAuthLost} />}
+      {page.id === "commands" && <Commands live={live} hw={hw} onAuthLost={onAuthLost} />}
+      {(page.id === "ai" || page.id === "system") && <Soon label={page.label} />}
     </>
   );
 }
