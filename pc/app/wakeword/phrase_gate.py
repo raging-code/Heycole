@@ -147,7 +147,8 @@ class PhraseGate:
             # wake_offset_s stays 0: there is no timing to cut the audio at, so the voice chain transcribes
             # the whole utterance and removes the wake phrase from the TEXT (asr.wake_phrase_names).
             return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s,
-                                    transcript=tr if self.reuse_transcript else None)
+                                    transcript=tr if self.reuse_transcript else None,
+                                    fast_transcript=None if self.reuse_transcript else tr)
         until = utt.end_frame + int(self._cfg.listen_window_seconds / self._frame_s)
         with self._lock:
             self._set_armed(until, wake, utt if self._cfg.phrase_join_fragments else None)

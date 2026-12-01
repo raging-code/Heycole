@@ -39,6 +39,7 @@ class CommandUtterance:
     wake_offset_s: float = 0.0   # seconds from the start of the utterance audio to the wake detection (0 = unknown / follow-up)
     transcript: object = None    # Part 13e: text the phrase gate already has for this utterance (skips a second transcription)
     command_audio: object = None # Part 13e: joined "Hey Cole ..." + rest: only the REST is transcribed (audio of the rest)
+    fast_transcript: object = None  # Part 15: text from the small wake model; used after the speaker check when it is a clear action
 
 
 class WakeGate:

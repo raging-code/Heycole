@@ -44,6 +44,7 @@ class ASRConfig:
     # Commands are still transcribed with model_size, so Tagalog accuracy is unchanged.
     wake_model_size: str = ""
     wake_language: Optional[str] = "en"   # Part 14b: "Hey Cole" is English; auto-detect on a 1 s clip guessed Danish / Arabic
+    fast_command_path: bool = True        # Part 15: use the small model's text for a command when it is a clear action (skips the slow model)
     wake_initial_prompt: str = ""         # "" = none (a prompt can make Whisper echo it on very short clips)
     # Legacy keys from the Part 1 skeleton (Qwen3-ASR / whisper.cpp). Accepted, ignored.
     primary_model: Optional[str] = None

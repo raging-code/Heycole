@@ -12,6 +12,7 @@ Options for listen: --input N|name   --vad silero|energy   --no-verify (skip the
 import argparse
 import asyncio
 import sys
+import time
 
 from .config import InterpreterConfigError, load_interpreter_config
 from .parser import Interpretation, Kind, interpret
@@ -114,13 +115,25 @@ def cmd_listen(cfg, a):
         gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
     if phrase_mode:
         gate.reuse_transcript = wake_tr is transcriber      # the small model's text is only good enough to find "Hey Cole"
+    fast_tr = None                  # Part 15: the small model also gets the first try at a command
+    if scfg.fast_command_path and scfg.wake_model_size and scfg.wake_model_size != scfg.model_size:
+        if wake_tr is not transcriber:
+            fast_tr = wake_tr
+        else:
+            fast_tr = Transcriber(scfg.wake_config())
+            print(f"Loading fast model ({scfg.wake_model_size}) ...")
+            print(f"  ready in {fast_tr.warmup():.1f} s")
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
-                     trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s)
+                     trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s,
+                     fast_transcriber=fast_tr,
+                     fast_accept=lambda t: understand(t, cfg, store).kind is Kind.ACTION)
           if verifier else None)
     tcfg = load_tts_config()
     if a.mute:
         tcfg.enabled = False
     speaker = Speaker(tcfg, pipeline=pipe)
+    if tcfg.enabled and sys.platform.startswith("win") and speaker._init_backend() == "powershell":
+        print("  Note: spoken replies are slow (the PowerShell fallback adds 1-2 s to each). Fix: pip install pywin32")
     store = CommandStore()                   # learned phrases (commands.db)
     loop = asyncio.new_event_loop()          # one event loop for the whole session
     client = None
@@ -141,8 +154,11 @@ def cmd_listen(cfg, a):
             cmd = gate.get_command(timeout=0.5)
             if not cmd:
                 continue
+            t_cmd = time.perf_counter()
+            t_proc = 0.0
             if vi:
                 o = vi.process(cmd)
+                t_proc = time.perf_counter() - t_cmd
                 ev.voice_check(rep, o)
                 vr = o.verification
                 if vr.score is not None:       # Part 13d: the number behind ACCEPTED / REJECTED
@@ -168,6 +184,7 @@ def cmd_listen(cfg, a):
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, scfg.wake_phrase_names)
             print(f'  HEARD   "{text}"')
             ev.heard(rep, text)
+            t_act0 = time.perf_counter()
             result = understand(text, cfg, store)
             show(result)
             if client is None:
@@ -176,9 +193,14 @@ def cmd_listen(cfg, a):
                 reply = loop.run_until_complete(run_turn(result, client, cfg))
                 if reply != result.reply:
                     print(f'  RESULT  "{reply}"')
+            t_act = time.perf_counter() - t_act0
             ev.result(rep, result, reply, client is None)
             ev.speaking(rep, reply)
+            t_say = time.perf_counter()
             speaker.say(reply)
+            if wcfg.phrase_debug:
+                path = getattr(vi, "last_path", "-") if vi else "no voice check"
+                print(f"  timing  listen+check+text {t_proc:.1f} s ({path}), act {t_act:.1f} s, speak {time.perf_counter() - t_say:.1f} s")
             ev.idle(rep)
     except KeyboardInterrupt:
         print("\nStopped.")
