@@ -25,6 +25,7 @@ column yourself as you run each patch.
 | 13f  | PC: split-word paandarin | Applied (docs/PART13F.md) |
 | 14   | PC: small fast model for the wake phrase | Applied (docs/PART14.md; run python -m app.asr download) |
 | 14b  | PC: wake model listens for English | Applied (docs/PART14B.md) |
+| 14c  | PC: more spellings of the wake name | Applied (docs/PART14C.md) |
 
 ## Notes
 
