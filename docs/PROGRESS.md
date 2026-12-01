@@ -26,6 +26,7 @@ column yourself as you run each patch.
 | 14   | PC: small fast model for the wake phrase | Applied (docs/PART14.md; run python -m app.asr download) |
 | 14b  | PC: wake model listens for English | Applied (docs/PART14B.md) |
 | 14c  | PC: more spellings of the wake name | Applied (docs/PART14C.md) |
+| 14d  | PC: goal / gold / cold as wake name spellings | Applied (docs/PART14D.md) |
 
 ## Notes
 

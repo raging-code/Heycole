@@ -42,7 +42,7 @@ asr:
   wake_language: en             # Part 14b: the wake model always listens for English "Hey Cole" (auto-detect heard Danish/Arabic)
   wake_model_size: base         # Part 14: small model that only listens for "Hey Cole" (faster). "" = use model_size. Run: python -m app.asr download
   beam_size: 1                  # 1 = fastest, 5 = slightly more accurate
-  wake_phrase_names: [cole, coal, kohl, col, jarvis, coll, kol, kole, cohl]   # Part 14c: how the wake word may be transcribed (stripped from commands)
+  wake_phrase_names: [cole, coal, kohl, col, jarvis, coll, kol, kole, cohl, goal, gold, cold]   # Part 14c/14d: how the wake word may be transcribed (stripped from commands)
   wake_trim: true               # cut the wake word off the audio before transcribing (Part 9b)
   wake_trim_before_s: 0.30      # look for the gap between wake word and command this far before the detection...
   wake_trim_after_s: 0.10       # ...and this far after it
