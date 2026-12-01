@@ -103,7 +103,8 @@ def cmd_listen(cfg, a):
 
     if phrase_mode:
         gate = PhraseGate(pipe, transcriber, acfg, wcfg, scfg.wake_phrase_names, on_wake=on_wake,
-                          on_heard=((lambda t, d: print(f'  (heard {d:.1f} s) "{t}"')) if wcfg.phrase_debug else None))
+                          on_heard=((lambda t, d: print(f'  (heard {d:.1f} s, transcribed in {gate.last_transcribe_s:.1f} s) "{t}"'))
+                                    if wcfg.phrase_debug else None))
     else:
         gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,

@@ -37,6 +37,8 @@ class CommandUtterance:
     followup: bool               # True = spoken after a wake-word-only utterance
     seconds_after_wake: float    # speech after the wake word (0 for follow-ups: all of it counts)
     wake_offset_s: float = 0.0   # seconds from the start of the utterance audio to the wake detection (0 = unknown / follow-up)
+    transcript: object = None    # Part 13e: text the phrase gate already has for this utterance (skips a second transcription)
+    command_audio: object = None # Part 13e: joined "Hey Cole ..." + rest: only the REST is transcribed (audio of the rest)
 
 
 class WakeGate:

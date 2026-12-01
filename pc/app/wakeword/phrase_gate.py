@@ -71,6 +71,7 @@ class PhraseGate:
         self.on_state = on_state          # "idle" | "awaiting_command"
         self.on_ignored = on_ignored      # called with the text of an utterance that was not for Cole (debug only)
         self.ignored_utterances = 0
+        self.last_transcribe_s = 0.0      # Part 13e: how long the last transcription took (shown with phrase_debug)
         pipeline.add_reset_hook(self.reset)
 
     def reset(self) -> None:
@@ -87,6 +88,12 @@ class PhraseGate:
             self.on_state("awaiting_command" if until_frame is not None else "idle")
 
     def _expire(self) -> None:
+        # Part 13e: never expire while the user is mid-sentence or a finished utterance is still waiting in the
+        # queue. The window is judged by when the command STARTED (in _judge), not by the clock at this moment:
+        # a command begun inside the window used to be thrown away if it finished after the window closed.
+        out = getattr(self._pipe, "_out", None)
+        if self._pipe.segmenter.speaking or (out is not None and not out.empty()):
+            return
         now = self._pipe.segmenter.frames_seen
         with self._lock:
             if self._armed_until >= 0 and now > self._armed_until:
@@ -110,12 +117,15 @@ class PhraseGate:
                     # (a short command alone is "too short to recognise your voice") and the voice chain removes the
                     # wake phrase from the text, exactly as for a sentence said in one breath.
                     return CommandUtterance(join_utterances(first, utt), wake, followup=False,
-                                            seconds_after_wake=utt.duration_s)
+                                            seconds_after_wake=utt.duration_s, command_audio=utt.audio)
                 return CommandUtterance(utt, wake, followup=True, seconds_after_wake=0.0)
+            if self._armed_until >= 0:
+                self._set_armed(None)            # Part 13e: this utterance began after the window closed
         if utt.duration_s > self._cfg.phrase_max_utterance_seconds:
             self._ignore()                       # a wake phrase plus a command is short: skip long speech unread
             return None
         tr = self._tr.transcribe(utt.audio, utt.sample_rate)      # slow part: outside the lock
+        self.last_transcribe_s = getattr(tr, "processing_s", 0.0) or 0.0
         rest = match_wake_phrase(tr.text, self._names) if tr.ok else None
         if self.on_heard:
             try:
@@ -135,7 +145,7 @@ class PhraseGate:
         if has_words and not too_short:
             # wake_offset_s stays 0: there is no timing to cut the audio at, so the voice chain transcribes
             # the whole utterance and removes the wake phrase from the TEXT (asr.wake_phrase_names).
-            return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s)
+            return CommandUtterance(utt, wake, followup=False, seconds_after_wake=utt.duration_s, transcript=tr)
         until = utt.end_frame + int(self._cfg.listen_window_seconds / self._frame_s)
         with self._lock:
             self._set_armed(until, wake, utt if self._cfg.phrase_join_fragments else None)

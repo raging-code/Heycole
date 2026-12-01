@@ -113,7 +113,7 @@ audio:                        # added by Part 4
   segmenter:
     start_speech_ms: 96       # speech needed to open an utterance
     min_speech_ms: 250        # shorter bursts (clicks, coughs) are discarded
-    end_silence_ms: 1200     # silence that closes an utterance - raise if sentences get cut off
+    end_silence_ms: 900      # silence that closes an utterance (Part 13e: 1200 -> 900; pieces are joined now) - raise if sentences get cut off
     pre_roll_ms: 300          # audio kept from before speech was detected
     max_utterance_seconds: 15
   unmute_tail_ms: 250         # mic stays muted this long after Cole stops speaking

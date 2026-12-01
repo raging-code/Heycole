@@ -12,6 +12,7 @@ The text arrives lower-case with punctuation already turned into spaces ("pa-ila
 """
 from __future__ import annotations
 
+import difflib
 import re
 
 # Spoken colour -> English colour (the LED is still chosen by interpreter.led_names).
@@ -35,7 +36,8 @@ _PAKI = re.compile(r"\bpaki(?=(?:sindih|ilaw|patay|liwanag|buksan|ibukas|isara|t
 # (regex, English). Applied in order. Verbs first, then nouns.
 _PHRASES = [
     (r"\bpa ?ilaw(?:in|an)?\b|\bilaw(?:in|an)\b|\bpa ?liwanag(?:in|an)\b|\bliwanagan\b|\bbuksan\b|\bibukas\b"
-     r"|\bsindih(?:an|in)\b|\bpasindih(?:an|in)\b|\bipasindi\b|\bpa ?andar(?:in)?\b", "turn on"),
+     r"|\bsindih(?:an|in)\b|\bpasindih(?:an|in)\b|\bipasindi\b|\bpa ?andar(?:in)?\b"
+     r"|\bpa?n ?da ?rin\b|\bpa ?and?er ?in\b", "turn on"),     # Part 13f: "panda rin", "pa ander in" (split by Whisper)
     (r"\b(?:pa ?)?(?:pa)?patay(?:in|an)\b|\bi ?patay\b|\bisara\b|\bsarhan\b|\bipasara\b", "turn off"),
     (r"\b(?:pa ?)?(?:kisap|kislap|kurap)(?:in|an)?\b|\b(?:kumisap|kumislap|kumurap|kumikislap|kumukurap)\b", "blink"),
     (r"\b(?:i ?)?tigil(?:an)?\b|\btumigil\b|\b(?:i ?)?hinto\b|\bhuminto\b", "stop"),
@@ -57,9 +59,30 @@ FILLERS = re.compile(
     r"sana|daw|ba|kasi)\b")
 
 
+# Part 13e: Whisper often misspells a Tagalog verb ("panderin" for "paandarin", "pailawen" for "pailawin").
+# A word of 6+ letters that is close (>= 0.8 similar, same first letter) to one of these is read as that verb.
+# The result is still just "turn on" / "turn off" / ... so every action still goes through the allowlist.
+FUZZY_VERBS = ("pailawin", "pailaw", "sindihan", "pasindihan", "buksan", "liwanagan", "paandarin",
+               "patayin", "isara", "ipasara", "pakislap", "pakurap", "itigil", "tumigil")
+FUZZY_CUTOFF = 0.8
+FUZZY_MIN_LEN = 6
+
+
+def fix_misheard_verbs(text: str) -> str:
+    """Replace near-misses of a Tagalog command verb with the exact verb. Exact words are left alone."""
+    out = []
+    for w in text.split():
+        if len(w) >= FUZZY_MIN_LEN and w not in FUZZY_VERBS and w.isalpha():
+            best = max(FUZZY_VERBS, key=lambda f: difflib.SequenceMatcher(None, w, f).ratio())
+            if best[0] == w[0] and difflib.SequenceMatcher(None, w, best).ratio() >= FUZZY_CUTOFF:
+                w = best
+        out.append(w)
+    return " ".join(out)
+
+
 def to_english(text: str) -> str:
     """Rewrite Tagalog command words as English. `text` is lower-case, punctuation already removed."""
-    t = _PAKI.sub(" ", text)
+    t = fix_misheard_verbs(_PAKI.sub(" ", text))
     for rx, to in _STATE_QUESTIONS:
         t = rx.sub(to, t)
     for rx, to in _COMPILED:

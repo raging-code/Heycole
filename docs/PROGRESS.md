@@ -21,6 +21,8 @@ column yourself as you run each patch.
 | 13b  | PC: Tagalog / Taglish commands | Applied (docs/PART13B.md; --multilingual switches the speech model) |
 | 13c  | PC: join short "Hey Cole ..." fragments (fixes RETRY too short) | Applied (docs/PART13C.md) |
 | 13d  | PC: print the voice score in listen | Applied (docs/PART13D.md) |
+| 13e  | PC: Tagalog repairs, listen window fix, one transcription per command | Applied (docs/PART13E.md) |
+| 13f  | PC: split-word paandarin | Applied (docs/PART13F.md) |
 
 ## Notes
 

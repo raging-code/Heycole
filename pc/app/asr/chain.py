@@ -71,10 +71,15 @@ class VoiceInput:
         # The speaker check above used the WHOLE utterance (more audio = a more reliable score).
         # Only the transcription gets the audio with the wake word cut off.
         audio = utt.audio
-        if self.trim:
+        tr = getattr(cmd, "transcript", None)            # Part 13e: the phrase gate already transcribed this utterance
+        rest = getattr(cmd, "command_audio", None)       # Part 13e: joined "Hey Cole ..." + rest: transcribe only the rest
+        if rest is not None:
+            audio, tr = rest, None
+        elif tr is None and self.trim:
             t = trim_command(cmd, self.trim_before_s, self.trim_after_s)
             audio, cut = t.audio, t.cut_s
-        tr = self.transcriber.transcribe(audio, utt.sample_rate)
+        if tr is None:
+            tr = self.transcriber.transcribe(audio, utt.sample_rate)
         if not tr.ok:
             return out(Outcome.NO_SPEECH, "Sorry, I didn't catch that.", tr=tr)
         text = tr.text if getattr(cmd, "followup", False) else strip_wake_phrase(tr.text, self.wake_names)
