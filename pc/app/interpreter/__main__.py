@@ -68,7 +68,8 @@ def cmd_listen(cfg, a):
     from ..hardware_client import load_client
     from ..credentials import UnlockWatcher
     from ..tts import Speaker, load_tts_config
-    from ..wakeword import WakeGate, WakeWordDetector, load_wakeword_config
+    from ..wakeword import (PhraseGate, WakeGate, WakeWordDetector, effective_mode, load_wakeword_config,
+                            phrase_description)
 
     acfg = load_audio_config()
     if a.input is not None:
@@ -90,7 +91,9 @@ def cmd_listen(cfg, a):
         verifier.embedder._ensure()
         tracker = AttemptTracker(vcfg.consecutive_failures_to_lock)
     unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
-    det = WakeWordDetector.from_config(load_wakeword_config())
+    wcfg = load_wakeword_config()
+    phrase_mode = effective_mode(wcfg) == "phrase"     # Part 13a: no hey_cole.onnx -> recognise the phrase from the transcript
+    det = None if phrase_mode else WakeWordDetector.from_config(wcfg)
     pipe = AudioPipeline(acfg)
     rep = Reporter.disabled() if a.no_dashboard else Reporter.open()   # live events for the dashboard (11D)
 
@@ -98,7 +101,11 @@ def cmd_listen(cfg, a):
         print(f"\n[wake] score {event.score:.2f}")
         ev.wake(rep, event)
 
-    gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
+    if phrase_mode:
+        gate = PhraseGate(pipe, transcriber, acfg, wcfg, scfg.wake_phrase_names, on_wake=on_wake,
+                          on_ignored=((lambda t: print(f'  (not the wake phrase) "{t}"')) if wcfg.phrase_debug else None))
+    else:
+        gate = WakeGate(pipe, det, acfg, on_wake=on_wake)
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
                      trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s)
           if verifier else None)
@@ -113,7 +120,7 @@ def cmd_listen(cfg, a):
         client = load_client()               # raises a readable error if pi_connection.host is not set
         ok = loop.run_until_complete(client.health())
         print(f"Pi at {client.base_url}: " + ("connected" if ok else "NOT reachable yet (will keep retrying)"))
-    print(det.description)
+    print(phrase_description(wcfg) if phrase_mode else det.description)
     print("Say the wake phrase and a command. "
           + ("DRY RUN: nothing is sent to the Pi. " if a.dry_run else "Commands are sent to the Pi. ") + "Ctrl+C to stop.")
     pipe.start()

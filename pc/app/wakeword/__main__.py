@@ -17,7 +17,7 @@ from ..audio.config import PC_ROOT, load_audio_config
 from ..audio.devices import AudioUnavailable, DeviceNotFound
 from ..audio.pipeline import AudioPipeline
 from ..audio.wavio import save_wav
-from .config import WakeModelMissing, load_wakeword_config, resolve_model
+from .config import WakeModelMissing, effective_mode, load_wakeword_config, phrase_description, resolve_model
 from .detector import WakeWordDetector
 from .gate import WakeGate
 
@@ -32,6 +32,10 @@ def cmd_download(wcfg, a):
 
 
 def cmd_status(wcfg, a):
+    if effective_mode(wcfg) == "phrase":      # Part 13a: no trained model, so the phrase is recognised from speech-to-text
+        print(f"Mode      : {wcfg.mode}  ->  {phrase_description(wcfg)}")
+        print("Needs the speech model: python -m app.asr status")
+        return 0
     spec, placeholder, desc = resolve_model(wcfg)
     print(f"Model     : {desc}")
     print(f"Threshold : {wcfg.threshold}   cooldown {wcfg.cooldown_seconds}s   framework {wcfg.inference_framework}")

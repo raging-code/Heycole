@@ -21,6 +21,10 @@ wakeword:
   cooldown_seconds: 2.0             # ignore re-triggers right after a detection
   listen_window_seconds: 8.0        # after "Hey Cole" alone, wait this long for the command
   min_command_after_wake_seconds: 0.6   # speech after the wake word that counts as a command
+  mode: auto                        # Part 13a: auto = use hey_cole.onnx if it exists, else recognise "hey cole" from speech-to-text
+                                    # model = only the trained model (hey_jarvis placeholder until trained); phrase = always speech-to-text
+  phrase_max_utterance_seconds: 10.0   # phrase mode: longer speech is skipped without being transcribed
+  phrase_debug: false               # phrase mode: print what was heard when it was not the wake phrase (tuning spellings)
 
 asr:
   primary_model: "qwen3-asr-0.6b"

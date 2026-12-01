@@ -31,6 +31,9 @@ class WakeWordConfig:
     cooldown_seconds: float = 2.0           # ignore re-triggers right after a detection
     listen_window_seconds: float = 8.0      # after "Hey Cole" alone, wait this long for the command
     min_command_after_wake_seconds: float = 0.6   # speech after the wake word needed to count as a command
+    mode: str = "model"                     # model | phrase | auto (Part 13a). auto = model if hey_cole.onnx exists, else phrase
+    phrase_max_utterance_seconds: float = 10.0   # phrase mode: longer speech is skipped without being transcribed
+    phrase_debug: bool = False              # phrase mode: print what was heard when it was NOT the wake phrase
 
 
 def load_wakeword_config(path=None) -> WakeWordConfig:
@@ -49,7 +52,23 @@ def load_wakeword_config(path=None) -> WakeWordConfig:
         raise WakeConfigError("wakeword.threshold must be between 0 and 1")
     if cfg.patience_chunks < 1:
         raise WakeConfigError("wakeword.patience_chunks must be at least 1")
+    if cfg.mode not in ("model", "phrase", "auto"):
+        raise WakeConfigError("wakeword.mode must be 'model', 'phrase' or 'auto'")
+    if cfg.phrase_max_utterance_seconds <= 0:
+        raise WakeConfigError("wakeword.phrase_max_utterance_seconds must be positive")
     return cfg
+
+
+def effective_mode(cfg: WakeWordConfig) -> str:
+    """"model" or "phrase" (Part 13a). auto uses the trained model when its file exists, else the spoken phrase."""
+    if cfg.mode == "auto":
+        return "model" if model_file(cfg) else "phrase"
+    return cfg.mode
+
+
+def phrase_description(cfg: WakeWordConfig) -> str:
+    return (f'PHRASE mode: listening for "{cfg.phrase}" by speech recognition (no wake-word model). '
+            "Train hey_cole.onnx to switch to the model - see docs/WAKEWORD_TRAINING.md")
 
 
 def model_file(cfg: WakeWordConfig) -> Optional[Path]:
