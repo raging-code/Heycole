@@ -11,7 +11,7 @@ column yourself as you run each patch.
 | 4    | PC: audio pipeline (mic/speaker, VAD)              | ✅ Verified |
 | 5    | PC: wake-word integration                           | ✅ Working (placeholder `hey_jarvis`; train `hey_cole.onnx`) |
 | 6    | PC: speaker verification + confidence bands        | ✅ Working (threshold may need tuning: one false reject) |
-| 7    | PC: credentials + offline recovery code             | ⏭ Skipped (school lab) |
+| 7    | PC: credentials + offline recovery code             | ✅ Applied (patch_07: admin password in credentials.db, recovery code, unlock; see docs/PART7.md) |
 | 8    | PC: command learning database                       | ✅ Applied (patch_08; run tests + try by voice) |
 | 9    | PC: LLM + ASR integration                            | ✅ ASR + rule-based interpreter done; LLM optional |
 | 10   | PC: TTS + full voice loop                            | ✅ Verified (PowerShell voice; `pip install pywin32` optional) |

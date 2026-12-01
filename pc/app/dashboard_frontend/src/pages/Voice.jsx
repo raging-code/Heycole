@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import Confirm from "../components/Confirm.jsx";
+import Credentials from "../components/Credentials.jsx";
 import { describe, timeAgo } from "../format.js";
 import { useFetch } from "../hooks.js";
 import { useVoiceJob } from "../useVoiceJob.js";
@@ -247,10 +248,7 @@ export default function Voice({ live, now, onAuthLost }) {
 
       <SecurityLog live={live} now={now} onAuthLost={onAuthLost} />
 
-      <section className="card">
-        <h2>Password and recovery code</h2>
-        <p className="muted">Not available yet. They need the recovery credentials part of the plan, which was skipped.</p>
-      </section>
+      <Credentials onAuthLost={onAuthLost} />
     </main>
   );
 }

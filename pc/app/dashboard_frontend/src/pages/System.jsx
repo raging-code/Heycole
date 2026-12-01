@@ -257,7 +257,7 @@ export default function System({ live, hw, now, onAuthLost }) {
       <ResetSettings onAuthLost={onAuthLost} />
       <section className="card">
         <h2>Not available yet</h2>
-        <p className="muted">Buzzer length and factory reset are not built. Password and recovery code need the credentials part, which was skipped.</p>
+        <p className="muted">Buzzer length and factory reset are not built. The password and recovery code are on Voice & Security.</p>
       </section>
     </main>
   );

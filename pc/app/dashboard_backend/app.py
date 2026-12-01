@@ -8,6 +8,7 @@ Endpoints (more arrive in 11D-11E):
     POST/PUT/PATCH/DELETE /api/commands...   add, edit, enable/disable, delete, reset (11E, routes_write.py)
     GET/POST /api/hardware...                test actions through the PC's validator and Pi client (11E)
     GET/PUT/POST /api/settings, /api/tts, GET /api/diagnostics   speaking voice, wake-word info, Pi check (11F, routes_settings.py)
+    GET/POST /api/security..., POST /api/login/recover   admin password, recovery code, unlock (Part 7, routes_security.py)
     GET/POST /api/voice...                   enrol / re-enrol the owner voice, recognition test, as background jobs (11G, routes_voice.py)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
     GET  /, /assets/...  the built dashboard page; any other non-API path gives the page too (12A, static.py)
@@ -21,9 +22,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..activity import ActivityLog, EventBus
+from ..credentials import CredentialStore
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
 from .live import register_live_routes
 from .routes_read import register_read_routes
+from .routes_security import register_security_routes
 from .routes_settings import register_settings_routes
 from .routes_voice import register_voice_routes
 from .routes_write import register_write_routes
@@ -40,8 +43,9 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                commands_path=None, verification_config=None, interpreter_config=None,
                hardware=None, hardware_loader=None, hardware_limiter=None,
                settings_options: Optional[dict] = None, voice_options: Optional[dict] = None,
-               frontend_dist=None) -> FastAPI:
+               frontend_dist=None, credentials=None) -> FastAPI:
     settings = settings or load_settings()
+    creds = credentials if isinstance(credentials, CredentialStore) else CredentialStore(credentials)   # Part 7: credentials.db
     holder = {}
 
     @asynccontextmanager
@@ -84,6 +88,15 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
             resp.headers["Cache-Control"] = "no-store"      # live data and tokens must never be cached
         return resp
 
+    def password_ok(password: str) -> bool:
+        """A password saved in credentials.db wins; until one is saved, the start-up password (env or generated) is used."""
+        try:
+            if creds.has_password():
+                return creds.check_password(password)
+        except Exception:
+            pass
+        return verify_password(password, settings.password_hash)
+
     @app.get("/api/health")
     def health():
         return {"ok": True}
@@ -93,7 +106,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
         who = request.client.host if request.client else "unknown"
         if limiter.blocked(who):
             raise HTTPException(429, "too many attempts, wait a minute")
-        if not verify_password(body.password, settings.password_hash):
+        if not password_ok(body.password):
             limiter.record_failure(who)
             raise HTTPException(401, "wrong password")
         limiter.reset(who)
@@ -109,6 +122,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
     register_settings_routes(app, require_auth, commands_path=commands_path,
                              verification_config=verification_config, **(settings_options or {}))
     register_voice_routes(app, require_auth, verification_config=verification_config, **(voice_options or {}))
+    register_security_routes(app, require_auth, creds, password_ok, limiter, signer, settings.token_ttl_s)
     register_live_routes(app)
     register_static(app, frontend_dist)       # last: the catch-all page route must never shadow an /api route
     return app

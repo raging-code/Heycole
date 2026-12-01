@@ -66,6 +66,7 @@ def cmd_listen(cfg, a):
     from ..verification import (AttemptTracker, EcapaEmbedder, SpeakerVerifier, VoiceAuthStore,
                                 load_verification_config)
     from ..hardware_client import load_client
+    from ..credentials import UnlockWatcher
     from ..tts import Speaker, load_tts_config
     from ..wakeword import WakeGate, WakeWordDetector, load_wakeword_config
 
@@ -88,6 +89,7 @@ def cmd_listen(cfg, a):
         verifier = SpeakerVerifier(vcfg, EcapaEmbedder(vcfg), vp)
         verifier.embedder._ensure()
         tracker = AttemptTracker(vcfg.consecutive_failures_to_lock)
+    unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
     det = WakeWordDetector.from_config(load_wakeword_config())
     pipe = AudioPipeline(acfg)
     rep = Reporter.disabled() if a.no_dashboard else Reporter.open()   # live events for the dashboard (11D)
@@ -117,6 +119,10 @@ def cmd_listen(cfg, a):
     pipe.start()
     try:
         while True:
+            if tracker is not None and tracker.locked and unlock.requested():
+                tracker.reset()
+                print("\n[unlock] Unlocked with the admin password. Say the wake phrase again.")
+                ev.idle(rep)
             cmd = gate.get_command(timeout=0.5)
             if not cmd:
                 continue

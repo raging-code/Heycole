@@ -71,6 +71,13 @@ export async function login(password) {
   return data;
 }
 
+/** Sign in with the recovery code and set a new password in the same step (Part 7). The code is used up. */
+export async function recover(code, newPassword) {
+  const data = await request("POST", "/api/login/recover", { code, new_password: newPassword }, "");
+  setToken(data.token);
+  return data;
+}
+
 export function logout() {
   setToken("");
 }
