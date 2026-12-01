@@ -43,6 +43,7 @@ class ASRConfig:
     # Part 14: a smaller, faster model that only listens for the wake phrase ("" = use model_size for everything).
     # Commands are still transcribed with model_size, so Tagalog accuracy is unchanged.
     wake_model_size: str = ""
+    wake_language: Optional[str] = "en"   # Part 14b: "Hey Cole" is English; auto-detect on a 1 s clip guessed Danish / Arabic
     wake_initial_prompt: str = ""         # "" = none (a prompt can make Whisper echo it on very short clips)
     # Legacy keys from the Part 1 skeleton (Qwen3-ASR / whisper.cpp). Accepted, ignored.
     primary_model: Optional[str] = None
@@ -50,7 +51,8 @@ class ASRConfig:
 
     def wake_config(self) -> "ASRConfig":
         """The settings for the wake-phrase listener: same as this one, but the smaller model."""
-        return dataclasses.replace(self, model_size=self.wake_model_size, initial_prompt=self.wake_initial_prompt)
+        return dataclasses.replace(self, model_size=self.wake_model_size, initial_prompt=self.wake_initial_prompt,
+                                   language=self.wake_language)
 
     def model_path(self) -> Path:
         base = Path(self.model_dir)
@@ -78,7 +80,7 @@ def validate(cfg: ASRConfig) -> None:
         raise ASRConfigError("asr.engine must be 'faster-whisper' (the only engine implemented)")
     if cfg.model_size.endswith(".en") and cfg.language not in ("en", None):
         raise ASRConfigError(f"asr.model_size '{cfg.model_size}' is English-only; set language: en or use a multilingual model")
-    if cfg.wake_model_size and cfg.wake_model_size.endswith(".en") and cfg.language not in ("en",):
+    if cfg.wake_model_size and cfg.wake_model_size.endswith(".en") and cfg.wake_language != "en":
         raise ASRConfigError(f"asr.wake_model_size '{cfg.wake_model_size}' is English-only; set language: en or use a multilingual model")
     if cfg.beam_size < 1:
         raise ASRConfigError("asr.beam_size must be at least 1")

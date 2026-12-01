@@ -20,12 +20,12 @@ def test_default_is_unchanged_and_yaml_is_read(tmp_path):
     c = load_asr_config(p)
     w = c.wake_config()
     assert (c.model_size, w.model_size, w.initial_prompt) == ("small", "base", "")
-    assert w.language is None and w.beam_size == c.beam_size and w.model_path().name == "faster-whisper-base"
+    assert w.language == "en" and w.beam_size == c.beam_size and w.model_path().name == "faster-whisper-base"
 
 
 def test_english_only_wake_model_needs_english(tmp_path):
     p = tmp_path / "s.yaml"
-    p.write_text("asr:\n  model_size: small\n  language: null\n  wake_model_size: base.en\n")
+    p.write_text("asr:\n  model_size: small\n  language: null\n  wake_model_size: base.en\n  wake_language: tl\n")
     with pytest.raises(ASRConfigError):
         load_asr_config(p)
 
