@@ -219,6 +219,8 @@ def register_write_routes(app: FastAPI, require_auth, commands_path=None,
             return None, str(exc)[:200]
         return holder["client"], None
 
+    app.state.pi_client = client_or_none            # the diagnostics route (11F) reuses the same Pi client
+
     def client_or_503():
         client, why = client_or_none()
         if client is None:

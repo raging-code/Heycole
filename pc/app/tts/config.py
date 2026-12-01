@@ -1,4 +1,5 @@
-"""Text-to-speech settings from pc/config/system.yaml -> `tts:` section (Part 10 / patch 09d)."""
+"""Text-to-speech settings: pc/config/system.yaml -> `tts:` section (Part 10 / patch 09d),
+plus anything the dashboard saved in system.db (Part 11F). A saved dashboard value wins over the yaml value."""
 from __future__ import annotations
 
 import os
@@ -6,6 +7,8 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 import yaml
+
+from ..system_settings import read_overrides
 
 PC_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PC_ROOT / "config" / "system.yaml"
@@ -24,7 +27,9 @@ class TTSConfig:
     enabled: bool = True      # false = print replies instead of speaking them
 
 
-def load_tts_config(path=None) -> TTSConfig:
+def load_tts_config(path=None, overrides=None) -> TTSConfig:
+    """overrides: None = read them from system.db (never fails: a problem just means "no overrides");
+    {} = yaml only; or a dict like {"tts.rate": 2} to use exactly those."""
     path = Path(path or os.environ.get("HEYCOLE_SYSTEM_CONFIG") or DEFAULT_CONFIG)
     raw = {}
     if path.exists():
@@ -32,6 +37,11 @@ def load_tts_config(path=None) -> TTSConfig:
     known = {f.name for f in fields(TTSConfig)}
     # keys left over from the original placeholder block (engine: piper, voice_dir) are ignored
     raw = {k: v for k, v in raw.items() if k in known}
+    if overrides is None:
+        overrides = read_overrides()
+    for key, value in overrides.items():
+        if key.startswith("tts.") and key[4:] in known:
+            raw[key[4:]] = value
     cfg = TTSConfig(**raw)
     if str(cfg.engine).lower() == "piper":
         cfg.engine = "sapi"   # Piper is not installed in this build; fall back to Windows voices

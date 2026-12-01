@@ -15,7 +15,7 @@ column yourself as you run each patch.
 | 8    | PC: command learning database                       | ✅ Applied (patch_08; run tests + try by voice) |
 | 9    | PC: LLM + ASR integration                            | ✅ ASR + rule-based interpreter done; LLM optional |
 | 10   | PC: TTS + full voice loop                            | ✅ Verified (PowerShell voice; `pip install pywin32` optional) |
-| 11   | PC: dashboard backend + frontend scaffold           | 🔨 In progress (11A done: event bus + activity log; 11B done: login + tokens; 11C done: read-only API; 11D done: live events; 11E done: dashboard write API) |
+| 11   | PC: dashboard backend + frontend scaffold           | 🔨 In progress (11A done: event bus + activity log; 11B done: login + tokens; 11C done: read-only API; 11D done: live events; 11E done: dashboard write API; 11F done: settings + diagnostics) |
 | 12   | PC: dashboard pages + mini-bot states                | ⬜ Not started |
 
 ## Notes
