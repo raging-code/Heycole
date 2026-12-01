@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import enum
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 from ..validator import ActionValidationError, HardwareAction, validate_action
 from .config import InterpreterConfig, load_interpreter_config
+from .tagalog import english_colours, to_english
 
 
 class Kind(str, enum.Enum):
@@ -48,8 +50,10 @@ NUMBER_WORDS = {"one": "1", "first": "1", "two": "2", "second": "2", "three": "3
 
 
 def normalise(text: str) -> str:
-    t = text.lower().replace("’", "'")
+    t = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
+    t = "".join(c for c in t if not unicodedata.combining(c))      # "pulá" -> "pula" (Part 13b)
     t = re.sub(r"[^a-z0-9' ]+", " ", t)
+    t = to_english(t)                                              # Tagalog / Taglish words -> English (Part 13b)
     t = FILLER.sub(" ", t)
     t = re.sub(r"\b(" + "|".join(NUMBER_WORDS) + r")\b", lambda m: NUMBER_WORDS[m.group(1)], t)
     return re.sub(r"\s+", " ", t).strip()
@@ -166,6 +170,7 @@ def _colour_list(cfg: InterpreterConfig) -> str:
 def _leds_in(clause: str, cfg: InterpreterConfig) -> List[str]:
     found: List[str] = []
     words = set(clause.split())
+    words |= english_colours(words)                                # "pula" -> red, "berde" -> green (Part 13b)
     for dev, names in cfg.led_names.items():
         if any(n.lower() in words for n in names):
             found.append(dev)

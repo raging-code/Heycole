@@ -18,6 +18,7 @@ column yourself as you run each patch.
 | 11   | PC: dashboard backend + frontend scaffold           | ✅ Applied (11A-11G: activity log, login, read API, live events, write API, settings + diagnostics, voice jobs) |
 | 12   | PC: dashboard pages + mini-bot states                | ✅ Applied (12A-12C: sign-in, Overview, Voice & Security, Learned Commands, AI Settings, System Settings; try each page in the browser) |
 | 13a  | PC: wake by phrase ("Hey Cole" without a trained model) | Applied (docs/PART13A.md; train hey_cole.onnx later and auto switches to it) |
+| 13b  | PC: Tagalog / Taglish commands | Applied (docs/PART13B.md; --multilingual switches the speech model) |
 
 ## Notes
 

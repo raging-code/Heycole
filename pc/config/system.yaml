@@ -32,8 +32,9 @@ asr:
   model_dir: "./data/models/asr/"
   # --- added by Part 9a (primary_model / fallback_model above are no longer used) ---
   engine: faster-whisper
-  model_size: small.en          # tiny.en | base.en | small.en | medium.en; multilingual: small, medium
-  language: en                  # null = auto-detect (needs a multilingual model)
+  model_size: small            # Part 13b: multilingual (hears Tagalog). Back to English-only: small.en. Run: python -m app.asr download
+  language: null              # Part 13b: auto-detect. If short clips are mis-detected, try tl; English-only: en
+  initial_prompt: "Hey Cole, pailawin mo ang red LED. Patayin mo ang green LED. Pakislap ang yellow LED. Patayin lahat ng ilaw. Turn on the red LED."
   device: cpu
   compute_type: int8
   beam_size: 1                  # 1 = fastest, 5 = slightly more accurate
