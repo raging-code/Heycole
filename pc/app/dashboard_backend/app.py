@@ -10,6 +10,7 @@ Endpoints (more arrive in 11D-11E):
     GET/PUT/POST /api/settings, /api/tts, GET /api/diagnostics   speaking voice, wake-word info, Pi check (11F, routes_settings.py)
     GET/POST /api/voice...                   enrol / re-enrol the owner voice, recognition test, as background jobs (11G, routes_voice.py)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
+    GET  /, /assets/...  the built dashboard page; any other non-API path gives the page too (12A, static.py)
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from .routes_read import register_read_routes
 from .routes_settings import register_settings_routes
 from .routes_voice import register_voice_routes
 from .routes_write import register_write_routes
+from .static import register_static
 from .settings import DashboardSettings, load_settings
 
 
@@ -37,7 +39,8 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                activity: Optional[ActivityLog] = None, limiter: Optional[LoginLimiter] = None,
                commands_path=None, verification_config=None, interpreter_config=None,
                hardware=None, hardware_loader=None, hardware_limiter=None,
-               settings_options: Optional[dict] = None, voice_options: Optional[dict] = None) -> FastAPI:
+               settings_options: Optional[dict] = None, voice_options: Optional[dict] = None,
+               frontend_dist=None) -> FastAPI:
     settings = settings or load_settings()
     holder = {}
 
@@ -107,4 +110,5 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                              verification_config=verification_config, **(settings_options or {}))
     register_voice_routes(app, require_auth, verification_config=verification_config, **(voice_options or {}))
     register_live_routes(app)
+    register_static(app, frontend_dist)       # last: the catch-all page route must never shadow an /api route
     return app

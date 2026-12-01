@@ -1,0 +1,74 @@
+import { useCallback, useState } from "react";
+import { getToken, logout } from "./api.js";
+import Login from "./components/Login.jsx";
+import { useHardware, useHash, useLive, useNow } from "./hooks.js";
+import Overview from "./pages/Overview.jsx";
+
+const PAGES = [
+  { id: "overview", label: "Overview" },
+  { id: "voice", label: "Voice & Security" },
+  { id: "commands", label: "Learned Commands" },
+  { id: "ai", label: "AI Settings" },
+  { id: "system", label: "System Settings" },
+];
+
+function Soon({ label }) {
+  return (
+    <main className="soon">
+      <h1>{label}</h1>
+      <p className="muted">This page is not built yet. The server side for it is ready.</p>
+    </main>
+  );
+}
+
+function Shell({ token, onSignOut, onAuthLost }) {
+  const live = useLive(token, onAuthLost);
+  const hw = useHardware(live.events, onAuthLost);
+  const now = useNow(500);
+  const hash = useHash("overview");
+  const page = PAGES.find((p) => p.id === hash) || PAGES[0];
+
+  return (
+    <>
+      <header className="top">
+        <span className="brand">Cole</span>
+        <nav aria-label="Pages">
+          {PAGES.map((p) => (
+            <a key={p.id} href={`#${p.id}`} aria-current={p.id === page.id ? "page" : undefined}>
+              {p.label}
+            </a>
+          ))}
+        </nav>
+        <span className={"conn " + live.status} title={live.status === "live" ? "Live" : "Not live"}>
+          <i aria-hidden="true" />
+          {live.status === "live" ? "Live" : "Offline"}
+        </span>
+        <button type="button" className="link" onClick={onSignOut}>Sign out</button>
+      </header>
+      {page.id === "overview" ? (
+        <Overview live={live} hw={hw} now={now} onAuthLost={onAuthLost} />
+      ) : (
+        <Soon label={page.label} />
+      )}
+    </>
+  );
+}
+
+export default function App() {
+  const [token, setTokenState] = useState(getToken());
+  const [notice, setNotice] = useState("");
+
+  const signOut = useCallback(() => {
+    logout();
+    setNotice("");
+    setTokenState("");
+  }, []);
+  const authLost = useCallback(() => {
+    logout();
+    setNotice("Your login ended. Sign in again.");
+    setTokenState("");
+  }, []);
+
+  if (!token) return <Login notice={notice} onLoggedIn={() => setTokenState(getToken())} />;
+  return <Shell token={token} onSignOut={signOut} onAuthLost={authLost} />;
+}

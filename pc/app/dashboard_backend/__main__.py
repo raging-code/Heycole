@@ -16,6 +16,9 @@ def main() -> int:
     if s.generated_password:
         print(f"No HEYCOLE_DASHBOARD_PASSWORD set. Temporary password for this run: {s.generated_password}")
     print(f"Dashboard on http://{s.host}:{s.port}")
+    from .static import DEFAULT_DIST
+    if not (DEFAULT_DIST / "index.html").is_file():
+        print("The dashboard page is not built yet: cd app/dashboard_frontend, then  npm install  and  npm run build")
     uvicorn.run(create_app(s), host=s.host, port=s.port, log_level="warning")
     return 0
 
