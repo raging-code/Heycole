@@ -23,6 +23,7 @@ EVENT_TYPES = frozenset({
     "speaking",    # Cole is talking (data: text)
     "learned",     # a command was taught / forgotten
     "settings",    # a dashboard setting was changed (data: change, keys)
+    "voice",       # the owner voice was enrolled / tested / deleted from the dashboard (data: change, status)
     "error",       # something failed (data: message)
 })
 MAX_TEXT = 300

@@ -14,7 +14,7 @@ log.recent(10)          # newest first
 ```
 
 ## Rules (all tested)
-- Only known event types are accepted: idle, wake, verified, heard, thinking, action, speaking, learned, settings, error.
+- Only known event types are accepted: idle, wake, verified, heard, thinking, action, speaking, learned, settings, voice, error.
 - Event data is trimmed (300 characters per text, 20 items per list) and never holds audio.
 - A broken listener is dropped; it can never stop Cole from answering.
 - The log keeps the newest 1000 rows and pages with `before_id`.

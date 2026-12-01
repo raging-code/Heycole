@@ -8,6 +8,7 @@ Endpoints (more arrive in 11D-11E):
     POST/PUT/PATCH/DELETE /api/commands...   add, edit, enable/disable, delete, reset (11E, routes_write.py)
     GET/POST /api/hardware...                test actions through the PC's validator and Pi client (11E)
     GET/PUT/POST /api/settings, /api/tts, GET /api/diagnostics   speaking voice, wake-word info, Pi check (11F, routes_settings.py)
+    GET/POST /api/voice...                   enrol / re-enrol the owner voice, recognition test, as background jobs (11G, routes_voice.py)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
 """
 from __future__ import annotations
@@ -23,6 +24,7 @@ from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
 from .live import register_live_routes
 from .routes_read import register_read_routes
 from .routes_settings import register_settings_routes
+from .routes_voice import register_voice_routes
 from .routes_write import register_write_routes
 from .settings import DashboardSettings, load_settings
 
@@ -35,13 +37,19 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                activity: Optional[ActivityLog] = None, limiter: Optional[LoginLimiter] = None,
                commands_path=None, verification_config=None, interpreter_config=None,
                hardware=None, hardware_loader=None, hardware_limiter=None,
-               settings_options: Optional[dict] = None) -> FastAPI:
+               settings_options: Optional[dict] = None, voice_options: Optional[dict] = None) -> FastAPI:
     settings = settings or load_settings()
     holder = {}
 
     @asynccontextmanager
     async def lifespan(_app):
         yield
+        jobs = getattr(_app.state, "voice_jobs", None)    # stop a running voice job (and release the microphone)
+        if jobs is not None:
+            try:
+                jobs.shutdown()
+            except Exception:
+                pass
         client = holder.get("client")                # close the Pi connection when the server stops
         if client is not None:
             try:
@@ -97,5 +105,6 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                                    hardware, hardware_loader, hardware_limiter)
     register_settings_routes(app, require_auth, commands_path=commands_path,
                              verification_config=verification_config, **(settings_options or {}))
+    register_voice_routes(app, require_auth, verification_config=verification_config, **(voice_options or {}))
     register_live_routes(app)
     return app
