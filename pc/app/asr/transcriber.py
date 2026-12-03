@@ -14,6 +14,7 @@ from typing import List, Optional, Protocol, Tuple
 
 import numpy as np
 
+from ..model_cache import auto_threads, get_shared          # Part 23
 from .config import ASRConfig
 
 log = logging.getLogger("heycole.asr")
@@ -77,10 +78,12 @@ class FasterWhisperBackend:
                 from faster_whisper import WhisperModel
             except ImportError as exc:
                 raise ASRModelMissing("faster-whisper is not installed. Run: pip install faster-whisper") from exc
-            try:
-                self._model = WhisperModel(str(self._dir), device=self._cfg.device,
-                                           compute_type=self._cfg.compute_type,
-                                           cpu_threads=self._cfg.cpu_threads)
+            threads = self._cfg.cpu_threads or auto_threads(4, 8)      # Part 23: 0 = automatic (about the physical cores)
+            key = ("whisper", str(self._dir), self._cfg.device, self._cfg.compute_type, threads, id(WhisperModel))
+            try:       # Part 23: the wake-phrase listener and the fast command model use the same files: load them once
+                self._model = get_shared(key, lambda: WhisperModel(str(self._dir), device=self._cfg.device,
+                                                                   compute_type=self._cfg.compute_type,
+                                                                   cpu_threads=threads))
             except Exception as exc:
                 raise ASRModelMissing(f"Could not load the speech model: {exc}") from exc
         return self._model

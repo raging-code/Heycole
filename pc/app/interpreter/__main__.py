@@ -85,6 +85,11 @@ def cmd_listen(cfg, a):
     if a.vad:
         acfg.vad_backend = a.vad
     scfg = load_asr_config()
+    try:     # Part 23: load the big models side by side in the background instead of one after the other
+        from ..startup import start_preload
+        start_preload(scfg, None if a.no_verify else load_verification_config())
+    except Exception:
+        pass
     transcriber = Transcriber(scfg)
     print("Loading speech model ...")
     print(f"  ready in {transcriber.warmup():.1f} s")
@@ -97,6 +102,7 @@ def cmd_listen(cfg, a):
             print("No voiceprint enrolled: Cole will not obey any voice until you enrol one (dashboard, or  python -m app.verification enroll).")
         verifier = SpeakerVerifier(vcfg, EcapaEmbedder(vcfg), vp)
         verifier.embedder._ensure()
+        getattr(verifier.embedder, "warmup", lambda: None)()      # Part 23: the first real voice check is not the slow one
         tracker = AttemptTracker(vcfg.consecutive_failures_to_lock, count_not_enrolled=True, voice_unlocks=False)   # Part 20 + 21: only the admin password unlocks
         vwatch = VoiceprintWatcher(vstore, verifier, tracker)     # Part 19: follows enrol / delete on the dashboard
     unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
@@ -152,6 +158,11 @@ def cmd_listen(cfg, a):
     if a.mute:
         tcfg.enabled = False
     speaker = Speaker(tcfg, pipeline=pipe)
+    if tcfg.enabled:       # Part 23: make the usual replies ahead of time (background), so the first one is not slow
+        import threading
+        from ..startup import common_replies
+        threading.Thread(target=getattr(speaker, "prewarm", lambda texts: None), args=(common_replies(cfg),),
+                         name="tts-prewarm", daemon=True).start()
     if tcfg.enabled and sys.platform.startswith("win") and speaker._init_backend() == "powershell":
         print("  Note: spoken replies are slow (the PowerShell fallback adds 1-2 s to each). Fix: pip install pywin32")
     store = CommandStore()                   # learned phrases (commands.db)

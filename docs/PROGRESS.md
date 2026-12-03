@@ -35,6 +35,7 @@ column yourself as you run each patch.
 | 20   | PC: beep on unrecognised voice, lock after 3 (even if not enrolled), steadier Pi link, .gitignore | Applied (docs/PART20.md) |
 | 21   | PC: lock screen (only a password box after 3 unrecognised voices; only the password unlocks) | Applied (docs/PART21.md; rebuild the page: npm run build) |
 | 22   | PC: enrolling / voice test no longer counts towards the 3-unrecognised-voices lock | Applied (docs/PART22.md) |
+| 23   | PC: speed (speaker model threads, automatic Whisper threads, shared models, parallel start-up, pre-made replies) | Applied (docs/PART23.md) |
 
 ## Notes
 

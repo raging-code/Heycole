@@ -11,6 +11,7 @@ from typing import Protocol
 
 import numpy as np
 
+from ..model_cache import auto_threads, get_shared          # Part 23
 from .config import VerificationConfig
 
 log = logging.getLogger("heycole.verification")
@@ -79,8 +80,20 @@ class EcapaEmbedder:
             if not model_present(self._dir):
                 raise SpeakerModelMissing(
                     f"Speaker model not found in {self._dir}. Run: python -m app.verification download")
-            self._load(source=str(self._dir))
+            key = ("ecapa", str(self._dir), self._cfg.device)      # Part 23: one copy per process (the dashboard asked again for every job)
+            self._clf = get_shared(key, lambda: self._load(source=str(self._dir)))
         return self._clf
+
+    def _threads(self) -> int:
+        n = int(getattr(self._cfg, "cpu_threads", 0) or 0)
+        return n if n > 0 else auto_threads(2, 8)
+
+    def warmup(self) -> None:
+        """Part 23: one throw-away pass, so the first real voice check is not the slow one."""
+        try:
+            self.embed(np.random.RandomState(0).uniform(-0.1, 0.1, 16000).astype(np.float32), 16000)
+        except Exception:
+            pass
 
     def embed(self, audio: np.ndarray, sample_rate: int) -> np.ndarray:
         if sample_rate != 16000:
@@ -91,6 +104,15 @@ class EcapaEmbedder:
         if x.dtype == np.int16:
             x = x.astype(np.float32) / 32768.0
         wav = torch.from_numpy(x.astype(np.float32, copy=False)).reshape(1, -1)
-        with torch.no_grad():
-            emb = clf.encode_batch(wav)
+        # Part 23: the voice-activity model pins torch to ONE thread (torch.set_num_threads(1)); that slowed this model down
+        # too. Use the speaker model's own thread count while it runs, then put the old value back.
+        want, prev = self._threads(), torch.get_num_threads()
+        if want != prev:
+            torch.set_num_threads(want)
+        try:
+            with torch.no_grad():
+                emb = clf.encode_batch(wav)
+        finally:
+            if want != prev:
+                torch.set_num_threads(prev)
         return normalize(emb.squeeze().cpu().numpy())

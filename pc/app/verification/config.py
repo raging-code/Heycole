@@ -39,6 +39,7 @@ class VerificationConfig:
     model_source: str = "speechbrain/spkrec-ecapa-voxceleb"
     model_dir: str = "./data/models/speaker"
     device: str = "cpu"
+    cpu_threads: int = 0                  # Part 23: CPU threads for the speaker model (0 = automatic)
     voice_auth_db: str = "./data/voice_auth.db"
 
     def resolve(self, p: str) -> Path:

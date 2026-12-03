@@ -22,6 +22,7 @@ import hashlib
 import logging
 import os
 import subprocess
+import threading
 import sys
 import time
 from pathlib import Path
@@ -143,7 +144,7 @@ class Speaker:
             return path
         import edge_tts
         d.mkdir(parents=True, exist_ok=True)
-        tmp = d / f".{path.name}.{os.getpid()}.part"
+        tmp = d / f".{path.name}.{os.getpid()}.{threading.get_ident()}.part"      # Part 23: safe if two threads make the same sentence
 
         async def make():
             await asyncio.wait_for(edge_tts.Communicate(text, voice, rate=rate, volume=volume).save(str(tmp)),
@@ -180,6 +181,17 @@ class Speaker:
         self._speak_windows_voice(text)
 
     # ---- public -----------------------------------------------------------
+    def prewarm(self, texts) -> None:
+        """Part 23: make the sound file for each sentence now (run this in a background thread), so the first time Cole
+        says it there is no wait for the internet. Stops quietly at the first failure (offline): say() then works as before."""
+        try:
+            if self._init_backend() != "edge":
+                return
+            for t in texts:
+                self._edge_file(str(t).strip())
+        except Exception:
+            return
+
     def say(self, text: str) -> None:
         text = (text or "").strip()
         if not text:

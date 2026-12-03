@@ -26,6 +26,11 @@ def main() -> int:
     from .static import DEFAULT_DIST
     if not (DEFAULT_DIST / "index.html").is_file():
         print("The dashboard page is not built yet: cd app/dashboard_frontend, then  npm install  and  npm run build")
+    try:     # Part 23: load the speaker model now, so the first Enrol / Test click does not wait for it
+        from ..startup import preload_speaker_model
+        preload_speaker_model()
+    except Exception:
+        pass
     uvicorn.run(create_app(s), host=s.host, port=s.port, log_level="warning")
     return 0
 
