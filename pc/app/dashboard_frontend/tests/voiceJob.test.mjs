@@ -37,7 +37,7 @@ test("one test attempt", () => {
   assert.equal(attemptText({ accepted: true, score: 0.714, band: "accepted" }), "Recognised (score 0.71)");
   assert.equal(attemptText({ accepted: false, score: 0.31, band: "failed" }), "Not recognised (score 0.31)");
   assert.equal(attemptText({ accepted: false, score: null, band: "very_low", hint: "I could barely hear that." }), "I could barely hear that.");
-  assert.equal(attemptText({ accepted: false, band: "not_enrolled" }), "No voice enrolled");
+  assert.equal(attemptText({ accepted: false, band: "not_enrolled" }), "Not recognised"); // Part 24
 });
 
 test("test summary", () => {

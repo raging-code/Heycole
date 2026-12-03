@@ -18,7 +18,7 @@ const CHECK_TEXT = {
   rejected: "Voice not recognised",
   locked: "Locked",
   retry: "Too short or quiet",
-  not_enrolled: "No voice enrolled",
+  not_enrolled: "Voice not recognised", // Part 24
 };
 
 function Row({ label, children }) {

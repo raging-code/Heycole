@@ -70,7 +70,7 @@ class VoiceInput:
         if r.band is Band.NOT_ENROLLED:
             if locked:                                     # Part 20: counted like any unrecognised voice
                 return out(Outcome.LOCKED, "Too many unrecognised voices. I am locked.")
-            return out(Outcome.NOT_ENROLLED, "Your voice is not enrolled yet.")
+            return out(Outcome.NOT_ENROLLED, "I don't recognise that voice.")     # Part 24: same words as a stranger's voice
         if r.band is Band.VERY_LOW:
             return out(Outcome.RETRY, r.quality.hint() if r.quality else "Please try again.")
         if r.band is Band.FAILED:

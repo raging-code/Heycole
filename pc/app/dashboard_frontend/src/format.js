@@ -17,7 +17,7 @@ const VOICE_OUTCOMES = {
   rejected: "Voice not recognised",
   locked: "Locked after too many failed attempts",
   retry: "Too short or quiet, try again",
-  not_enrolled: "No voice enrolled yet",
+  not_enrolled: "Voice not recognised", // Part 24: same words as a stranger's voice
 };
 
 /** One short sentence for an activity event, or null for events that are only state changes. */

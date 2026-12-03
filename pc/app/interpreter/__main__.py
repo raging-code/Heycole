@@ -250,7 +250,8 @@ def cmd_listen(cfg, a):
                 if o.kind is not Outcome.COMMAND:
                     q = o.verification.quality
                     extra = f" [{q.duration_s:.1f} s of audio]" if o.kind is Outcome.RETRY and q else ""
-                    print(f"  {o.kind.value.upper()}: {o.hint}{extra}")
+                    label = "UNRECOGNISED" if o.kind in (Outcome.REJECTED, Outcome.NOT_ENROLLED) else o.kind.value.upper()     # Part 24
+                    print(f"  {label}: {o.hint}{extra}")
                     if o.kind in (Outcome.REJECTED, Outcome.NOT_ENROLLED, Outcome.LOCKED):
                         # Part 20: beep the Pi buzzer so you can hear that this voice was not recognised
                         beep = "repeated_beep" if o.kind is Outcome.LOCKED else "beep"

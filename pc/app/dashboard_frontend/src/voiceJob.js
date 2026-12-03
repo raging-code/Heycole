@@ -55,7 +55,7 @@ export function attemptText(s) {
   const score = typeof s.score === "number" ? ` (score ${fmt(s.score)})` : "";
   if (s.accepted) return `Recognised${score}`;
   if (s.hint) return s.hint; // too short, too quiet or distorted: the server already wrote the advice
-  if (s.band === "not_enrolled") return "No voice enrolled";
+  if (s.band === "not_enrolled") return "Not recognised"; // Part 24
   return `Not recognised${score}`;
 }
 
