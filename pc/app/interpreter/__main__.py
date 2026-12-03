@@ -70,6 +70,7 @@ def cmd_listen(cfg, a):
     from ..hardware_client import load_client
     from ..credentials import UnlockWatcher
     from ..credentials.lock import LockState                # Part 21
+    from ..verification.busy import VoiceJobFlag            # Part 22
     from ..verification.watch import VoiceprintWatcher    # Part 19
     from ..ptt import PttSignal, PushToTalk                  # Part 18: hold-to-talk button
     from ..wakeword.detector import WakeEvent
@@ -100,6 +101,8 @@ def cmd_listen(cfg, a):
         vwatch = VoiceprintWatcher(vstore, verifier, tracker)     # Part 19: follows enrol / delete on the dashboard
     unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
     lockfile = LockState.beside(unlock.store.path)           # Part 21: the dashboard shows its lock screen from this file
+    jobflag = VoiceJobFlag.beside(vcfg.resolve(vcfg.voice_auth_db)) if verifier else None    # Part 22: enrol / test running?
+    job_note = False
     if tracker is not None and lockfile.is_locked():         # still locked from before this start
         tracker.locked = True
         tracker.consecutive_failures = tracker.limit
@@ -212,6 +215,15 @@ def cmd_listen(cfg, a):
             t_cmd = time.perf_counter()
             t_proc = 0.0
             if vi and (not via_ptt or a.ptt_verify):         # Part 18: the button skips the voice check (see --ptt-verify)
+                if jobflag is not None and jobflag.active():     # Part 22: enrolling / testing a voice right now
+                    if not job_note:
+                        job_note = True
+                        print("  (enrol / voice test is running: the voice check is paused. Nothing is counted, beeped or sent.)")
+                    if tracker is not None and not tracker.locked:
+                        tracker.reset()                          # forgive anything counted just before enrolment started
+                    ev.idle(rep)
+                    continue
+                job_note = False
                 note = vwatch.sync() if vwatch else None         # Part 19: voice deleted / enrolled since the last command?
                 if note:
                     print(f"\n  [voice] {note}")

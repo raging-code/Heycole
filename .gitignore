@@ -50,3 +50,7 @@ pc/data/voice_samples2/
 # Lock state shared by the voice loop and the dashboard (Part 21)
 pc/data/lock_state.json
 pc/data/lock_state.json.tmp
+
+# Flag that pauses the lock while a voice is being enrolled (Part 22)
+pc/data/voice_job_active.json
+pc/data/voice_job_active.json.tmp

@@ -22,6 +22,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional
 
+from ..verification.busy import VoiceJobFlag                  # Part 22
 from ..verification.config import VerificationConfig
 from ..verification.embedder import SpeakerModelMissing, model_present
 from ..verification.enroll import EnrollmentSession, run_enrollment
@@ -82,6 +83,7 @@ class VoiceJobManager:
         self._cancel = threading.Event()
         self._job: Optional[Dict[str, Any]] = None
         self._seq = 0
+        self._flag = VoiceJobFlag.beside(cfg.resolve(cfg.voice_auth_db))     # Part 22: tells the voice loop not to count these voices
         self.sample_timeout = SAMPLE_TIMEOUT_S
         self.test_timeout = TEST_TIMEOUT_S
 
@@ -182,6 +184,11 @@ class VoiceJobManager:
 
     def _guard(self, job_id: int, cancel: threading.Event, target: Callable[..., None], *args) -> None:
         """Run the job; whatever happens, it ends in done / cancelled / failed, and the microphone is released."""
+        kind = "job"
+        with self._lock:
+            if self._job is not None:
+                kind = str(self._job.get("kind", "job"))
+        self._flag.begin(kind)                                  # Part 22
         try:
             target(job_id, cancel, *args)
         except _Stop:
@@ -198,6 +205,7 @@ class VoiceJobManager:
             self._update(job_id, status="failed", step="failed",
                          message=f"The microphone or speaker check failed ({name}). Check the microphone and try again.")
         finally:
+            self._flag.end()                                    # Part 22: a few seconds of grace, then voices count again
             self._update(job_id, finished_at=self._clock())
             if self._on_finish is not None:
                 try:

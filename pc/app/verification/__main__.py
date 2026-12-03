@@ -18,6 +18,7 @@ from ..audio.pipeline import AudioPipeline
 from .config import VerificationConfigError, load_verification_config
 from .embedder import EcapaEmbedder, SpeakerModelMissing, model_present
 from .enroll import EnrollmentSession, run_enrollment
+from .busy import VoiceJobFlag                                # Part 22
 from .store import VoiceAuthStore, VoiceprintError
 from .verifier import AttemptTracker, SpeakerVerifier
 
@@ -80,6 +81,8 @@ def cmd_enroll(cfg, a):
 
     print(f"Enrollment: {cfg.enrollment_samples} sentences. Sit where you normally sit, in a quiet room.")
     print("Say each sentence in one go, at your normal volume.")
+    flag = VoiceJobFlag.beside(cfg.resolve(cfg.voice_auth_db))    # Part 22: the running voice loop must not count these voices
+    flag.begin("enroll")
     pipe.start()
     try:
         rep = run_enrollment(sess, next_sample, print)
@@ -87,6 +90,7 @@ def cmd_enroll(cfg, a):
         print("\nCancelled - nothing was saved.")
         return 1
     finally:
+        flag.end()                                                # Part 22
         pipe.stop()
     print("\nHow consistent your samples are (higher = more consistent):")
     print("  " + "  ".join(f"{x:.2f}" for x in rep.loo_scores) + f"     min {rep.min_score:.2f}   mean {rep.mean_score:.2f}")
@@ -116,6 +120,8 @@ def cmd_test(cfg, a):
     pipe = _pipeline(a)
     print(f"Speak (anything, 1+ second). Accepted at score >= {cfg.acceptance_threshold}. Ctrl+C to stop.\n")
     scores = []
+    flag = VoiceJobFlag.beside(cfg.resolve(cfg.voice_auth_db))    # Part 22
+    flag.begin("test")
     pipe.start()
     try:
         while True:
@@ -130,6 +136,7 @@ def cmd_test(cfg, a):
     except KeyboardInterrupt:
         pass
     finally:
+        flag.end()                                                # Part 22
         pipe.stop()
     if scores:
         print(f"\n{len(scores)} scored: min {min(scores):.2f}  max {max(scores):.2f}  mean {sum(scores) / len(scores):.2f}")

@@ -34,6 +34,7 @@ column yourself as you run each patch.
 | 19   | PC: natural voice (Andrew) with Windows-voice fallback | Applied (docs/PART19.md; pip install -U edge-tts) |
 | 20   | PC: beep on unrecognised voice, lock after 3 (even if not enrolled), steadier Pi link, .gitignore | Applied (docs/PART20.md) |
 | 21   | PC: lock screen (only a password box after 3 unrecognised voices; only the password unlocks) | Applied (docs/PART21.md; rebuild the page: npm run build) |
+| 22   | PC: enrolling / voice test no longer counts towards the 3-unrecognised-voices lock | Applied (docs/PART22.md) |
 
 ## Notes
 
