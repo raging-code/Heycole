@@ -64,7 +64,7 @@ llm:
 tts:                          # Part 10 / patch 09d: Windows built-in voices (SAPI), no download
   engine: sapi
   voice: ""                   # part of a voice name, e.g. "zira" or "david"; "" = Windows default
-  rate: 0                     # -10 (slow) .. 10 (fast)
+  rate: 3                     # Part 17: 0 -> 3 (replies finish sooner); -10 (slow) .. 10 (fast)
   volume: 100                 # 0 .. 100
   enabled: true               # false = print replies instead of speaking
 
@@ -119,5 +119,5 @@ audio:                        # added by Part 4
     end_silence_ms: 650       # Part 15: 900 -> 650 (reply sooner); raise if sentences get cut off
     pre_roll_ms: 300          # audio kept from before speech was detected
     max_utterance_seconds: 15
-  unmute_tail_ms: 250         # mic stays muted this long after Cole stops speaking
+  unmute_tail_ms: 150        # Part 17: 250 -> 150 (listens again sooner after a spoken reply); raise if Cole hears himself
   debug_dir: "./data/audio_debug"

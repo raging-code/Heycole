@@ -117,12 +117,10 @@ def cmd_listen(cfg, a):
         gate.reuse_transcript = wake_tr is transcriber      # the small model's text is only good enough to find "Hey Cole"
     fast_tr = None                  # Part 15: the small model also gets the first try at a command
     if scfg.fast_command_path and scfg.wake_model_size and scfg.wake_model_size != scfg.model_size:
-        if wake_tr is not transcriber:
-            fast_tr = wake_tr
-        else:
-            fast_tr = Transcriber(scfg.wake_config())
-            print(f"Loading fast model ({scfg.wake_model_size}) ...")
-            print(f"  ready in {fast_tr.warmup():.1f} s")
+        import dataclasses
+        fast_tr = Transcriber(dataclasses.replace(scfg.wake_config(), initial_prompt=scfg.fast_command_prompt))   # Part 17: hint for LED words
+        print(f"Loading fast command model ({scfg.wake_model_size}) ...")
+        print(f"  ready in {fast_tr.warmup():.1f} s")
     vi = (VoiceInput(verifier, tracker, transcriber, scfg.wake_phrase_names, trim=scfg.wake_trim,
                      trim_before_s=scfg.wake_trim_before_s, trim_after_s=scfg.wake_trim_after_s,
                      fast_transcriber=fast_tr,
