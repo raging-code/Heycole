@@ -30,6 +30,7 @@ column yourself as you run each patch.
 | 15   | PC: faster replies (fast path, shorter silence, timing line) | Applied (docs/PART15.md) |
 | 16   | PC: one-word wake spellings (HECOL), slow-path diagnostic | Applied (docs/PART16.md) |
 | 17   | PC: fast-model hint, quicker spoken replies, more wake spellings | Applied (docs/PART17.md) |
+| 18   | PC: Hold-to-talk button on the dashboard (no wake phrase) | Applied (docs/PART18.md; rebuild the page: npm run build) |
 
 ## Notes
 

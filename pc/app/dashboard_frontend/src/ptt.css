@@ -1,0 +1,28 @@
+/* Hold-to-talk button (Part 18) */
+.ptt { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; }
+.ptt-btn {
+  min-width: 190px;
+  padding: 14px 28px;
+  border: 2px solid var(--brand);
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.05rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;                 /* a finger held on the button must not scroll the page */
+  -webkit-touch-callout: none;
+  transition: background 0.12s, box-shadow 0.12s, transform 0.06s;
+}
+.ptt-btn:hover:not(:disabled) { background: var(--shell-dark); }
+.ptt-btn.is-held,
+.ptt-btn.is-held:hover:not(:disabled) {
+  background: var(--ok);
+  border-color: var(--ok);
+  transform: scale(0.97);
+  box-shadow: 0 0 0 6px rgba(31, 157, 99, 0.25);
+}
+.ptt-btn:disabled { opacity: 0.45; cursor: default; }
+.ptt-note { font-size: 0.9rem; text-align: center; max-width: 30rem; }

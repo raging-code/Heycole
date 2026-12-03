@@ -7,6 +7,7 @@
 `listen` SENDS the action to the Pi (pi_connection in system.yaml) and speaks the result.
 Options for listen: --input N|name   --vad silero|energy   --no-verify (skip the voice check)
                     --no-dashboard (do not publish live events to the dashboard)
+                    --no-ptt (switch off the dashboard Hold-to-talk button)   --ptt-verify (voice check for it too)
                     --dry-run (print what would be sent; send nothing)   --mute (print replies, do not speak)
 """
 import argparse
@@ -68,6 +69,9 @@ def cmd_listen(cfg, a):
                                 load_verification_config)
     from ..hardware_client import load_client
     from ..credentials import UnlockWatcher
+    from ..ptt import PttSignal, PushToTalk                  # Part 18: hold-to-talk button
+    from ..wakeword.detector import WakeEvent
+    from ..wakeword.gate import CommandUtterance
     from ..tts import Speaker, load_tts_config
     from ..wakeword import (PhraseGate, WakeGate, WakeWordDetector, effective_mode, load_wakeword_config,
                             phrase_description)
@@ -96,6 +100,11 @@ def cmd_listen(cfg, a):
     phrase_mode = effective_mode(wcfg) == "phrase"     # Part 13a: no hey_cole.onnx -> recognise the phrase from the transcript
     det = None if phrase_mode else WakeWordDetector.from_config(wcfg)
     pipe = AudioPipeline(acfg)
+    ptt = None                                   # Part 18: hold-to-talk (dashboard button). Off with --no-ptt
+    if not a.no_ptt:
+        ptt = PushToTalk(PttSignal(), acfg.sample_rate, acfg.frame_ms)
+        pipe.add_frame_hook(ptt.feed)
+        pipe.add_reset_hook(ptt.clear_pre_roll)
     rep = Reporter.disabled() if a.no_dashboard else Reporter.open()   # live events for the dashboard (11D)
 
     def on_wake(event):
@@ -143,18 +152,54 @@ def cmd_listen(cfg, a):
     print("Say the wake phrase and a command. "
           + ("DRY RUN: nothing is sent to the Pi. " if a.dry_run else "Commands are sent to the Pi. ") + "Ctrl+C to stop.")
     pipe.start()
+    ptt_dirty = False                            # Part 18: a button turn just ran: drop what the mic cut out meanwhile
+    ptt_quiet_until = 0.0
+    ptt_announced = False
+    if ptt is not None:
+        ptt.start()
+        print("Hold-to-talk: hold the button on the dashboard Overview page and speak (no wake phrase needed).")
     try:
         while True:
             if tracker is not None and tracker.locked and unlock.requested():
                 tracker.reset()
                 print("\n[unlock] Unlocked with the admin password. Say the wake phrase again.")
                 ev.idle(rep)
-            cmd = gate.get_command(timeout=0.5)
-            if not cmd:
-                continue
+            cmd = None
+            via_ptt = False
+            if ptt is not None:                          # Part 18: hold-to-talk
+                if ptt.holding:
+                    if not ptt_announced:
+                        ptt_announced = True
+                        print("\n[hold-to-talk] listening ...")
+                        ev.wake(rep, WakeEvent(1.0, 0, "ptt"))
+                    time.sleep(0.03)
+                    continue
+                ptt_announced = False
+                if ptt_dirty or time.monotonic() < ptt_quiet_until:
+                    if ptt_dirty:
+                        ptt_dirty = False
+                        ptt_quiet_until = time.monotonic() + 0.8
+                    while pipe.get_utterance(timeout=0) is not None:     # speech from the button turn must not wake Cole again
+                        pass
+                    gate.reset()
+                pu = ptt.take()
+                if pu is not None:
+                    ptt_dirty = True
+                    via_ptt = True
+                    print(f"[hold-to-talk] heard {pu.duration_s:.1f} s of audio")
+                    cmd = CommandUtterance(pu, WakeEvent(1.0, pu.start_frame, "ptt"), followup=True,
+                                           seconds_after_wake=pu.duration_s)
+                elif ptt.take_short():
+                    print("  (button released too fast: hold it while you speak)")
+                    ev.idle(rep)
+                    continue
+            if cmd is None:
+                cmd = gate.get_command(timeout=0.2 if ptt is not None else 0.5)
+                if not cmd:
+                    continue
             t_cmd = time.perf_counter()
             t_proc = 0.0
-            if vi:
+            if vi and (not via_ptt or a.ptt_verify):         # Part 18: the button skips the voice check (see --ptt-verify)
                 o = vi.process(cmd)
                 t_proc = time.perf_counter() - t_cmd
                 ev.voice_check(rep, o)
@@ -172,14 +217,22 @@ def cmd_listen(cfg, a):
             else:
                 ev.voice_check_skipped(rep)
                 u = cmd.utterance
-                t = trim_command(cmd, scfg.wake_trim_before_s, scfg.wake_trim_after_s) if scfg.wake_trim else None
-                tr = transcriber.transcribe(t.audio if t else u.audio, u.sample_rate)
+                t = trim_command(cmd, scfg.wake_trim_before_s, scfg.wake_trim_after_s) if (scfg.wake_trim and not via_ptt) else None
+                tr = None
+                if via_ptt and fast_tr is not None:          # Part 18: the small model first, as for spoken commands
+                    ft = fast_tr.transcribe(u.audio, u.sample_rate)
+                    if ft.ok and understand(ft.text, cfg, store).kind is Kind.ACTION:
+                        tr = ft
+                if tr is None:
+                    tr = transcriber.transcribe(t.audio if t else u.audio, u.sample_rate)
                 if not tr.ok:
                     print(f"  (nothing usable: {tr.reason})")
                     ev.nothing_usable(rep, tr.reason)
                     ev.idle(rep)
                     continue
                 text = tr.text if cmd.followup else strip_wake_phrase(tr.text, scfg.wake_phrase_names)
+            if via_ptt:                                      # Part 18: "Hey Cole, ..." said while holding: drop the phrase
+                text = strip_wake_phrase(text, scfg.wake_phrase_names) or text
             print(f'  HEARD   "{text}"')
             ev.heard(rep, text)
             t_act0 = time.perf_counter()
@@ -205,6 +258,8 @@ def cmd_listen(cfg, a):
     except KeyboardInterrupt:
         print("\nStopped.")
     finally:
+        if ptt is not None:
+            ptt.stop()
         pipe.stop()
         store.close()
         rep.close()
@@ -224,6 +279,8 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="listen: print actions, send nothing to the Pi")
     ap.add_argument("--mute", action="store_true", help="listen: print replies instead of speaking them")
     ap.add_argument("--no-dashboard", action="store_true", help="listen: do not publish live events to the dashboard")
+    ap.add_argument("--no-ptt", action="store_true", help="listen: switch off the dashboard hold-to-talk button")
+    ap.add_argument("--ptt-verify", action="store_true", help="listen: also run the voice check on hold-to-talk commands")
     a = ap.parse_args(argv)
     try:
         cfg = load_interpreter_config()

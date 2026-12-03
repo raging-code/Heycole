@@ -10,6 +10,7 @@ Endpoints (more arrive in 11D-11E):
     GET/PUT/POST /api/settings, /api/tts, GET /api/diagnostics   speaking voice, wake-word info, Pi check (11F, routes_settings.py)
     GET/POST /api/security..., POST /api/login/recover   admin password, recovery code, unlock (Part 7, routes_security.py)
     GET/POST /api/voice...                   enrol / re-enrol the owner voice, recognition test, as background jobs (11G, routes_voice.py)
+    GET/POST /api/ptt                        the Hold-to-talk button: is the voice loop ready, button down / up (Part 18)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
     GET  /, /assets/...  the built dashboard page; any other non-API path gives the page too (12A, static.py)
 """
@@ -25,6 +26,7 @@ from ..activity import ActivityLog, EventBus
 from ..credentials import CredentialStore
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
 from .live import register_live_routes
+from .routes_ptt import register_ptt_routes
 from .routes_read import register_read_routes
 from .routes_security import register_security_routes
 from .routes_settings import register_settings_routes
@@ -43,7 +45,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                commands_path=None, verification_config=None, interpreter_config=None,
                hardware=None, hardware_loader=None, hardware_limiter=None,
                settings_options: Optional[dict] = None, voice_options: Optional[dict] = None,
-               frontend_dist=None, credentials=None) -> FastAPI:
+               frontend_dist=None, credentials=None, ptt_signal=None) -> FastAPI:
     settings = settings or load_settings()
     creds = credentials if isinstance(credentials, CredentialStore) else CredentialStore(credentials)   # Part 7: credentials.db
     holder = {}
@@ -123,6 +125,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
                              verification_config=verification_config, **(settings_options or {}))
     register_voice_routes(app, require_auth, verification_config=verification_config, **(voice_options or {}))
     register_security_routes(app, require_auth, creds, password_ok, limiter, signer, settings.token_ttl_s)
+    register_ptt_routes(app, require_auth, ptt_signal)       # Part 18: hold-to-talk button
     register_live_routes(app)
     register_static(app, frontend_dist)       # last: the catch-all page route must never shadow an /api route
     return app

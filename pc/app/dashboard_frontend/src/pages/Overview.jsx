@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import Bot from "../components/Bot.jsx";
+import HoldToTalk from "../components/HoldToTalk.jsx";
 import { faceFor, FACES, hintFor } from "../botState.js";
 import { describe, LINK_TEXT, timeAgo } from "../format.js";
 import { useFetch, useOnline } from "../hooks.js";
@@ -87,6 +88,7 @@ export default function Overview({ live, hw, now, onAuthLost }) {
             “{live.bot.lastHeard.text}” <span className="muted">{timeAgo(live.bot.lastHeard.ts, now)}</span>
           </p>
         )}
+        <HoldToTalk onAuthLost={onAuthLost} />
       </section>
 
       <section className="status">

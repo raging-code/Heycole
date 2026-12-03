@@ -32,3 +32,5 @@ pc/app/dashboard_frontend/.vite/
 # Logs
 *.log
 pc/data/audio_debug/
+
+pc/data/ptt/
