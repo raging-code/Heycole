@@ -49,6 +49,8 @@ class ActionResult:
     pi_state: Optional[dict] = None
     link_state: LinkState = LinkState.UNKNOWN
     maybe_executed: bool = False  # True only for read timeouts (outcome unknown)
+    duration_seconds: Optional[float] = None  # how long the Pi will really run a timed action
+    clamped: bool = False                     # True when the Pi shortened the request to its safety limit
 
     def spoken_summary(self) -> str:
         """Short text the voice layer can speak/log."""
@@ -147,7 +149,8 @@ class HardwareClient:
         if code == 200:
             self._set_state(LinkState.CONNECTED)
             body = resp.json()
-            return ActionResult(ok=True, pi_state=body.get("state", body), link_state=self._state)
+            return ActionResult(ok=True, pi_state=body.get("state", body), link_state=self._state,
+                                duration_seconds=body.get("duration_seconds"), clamped=bool(body.get("clamped")))
         if code == 401:
             self._set_state(LinkState.CONNECTED)  # reachable; credentials are the problem
             return ActionResult(False, AUTH_FAILED, "Pi rejected X-API-Token", link_state=self._state)
@@ -229,7 +232,7 @@ class HardwareClient:
                 "Pi is unreachable; hardware commands are rejected until it responds",
                 link_state=self._state)
 
-        return await self._call("POST", "/action", json=action.model_dump())
+        return await self._call("POST", "/action", json=action.model_dump(exclude_none=True))
 
     async def safe_off(self) -> ActionResult:
         return await self._call("POST", "/safe-off")

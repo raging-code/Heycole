@@ -4,6 +4,7 @@
     python -m app.hardware_client state
     python -m app.hardware_client send led_1 on
     python -m app.hardware_client send buzzer beep
+    python -m app.hardware_client send buzzer siren 3        (optional 3rd value = seconds)
     python -m app.hardware_client safe-off
 
 Reads PI_HOST / PI_PORT / PI_API_TOKEN from the environment (or pc/.env if
@@ -33,10 +34,17 @@ async def main(argv):
             print(f"{client.base_url}  ->  {client.link_state.value}")
             return 0 if ok else 1
         if cmd == "send":
-            if len(argv) != 3:
-                print("usage: send <device> <action>")
+            if len(argv) not in (3, 4):
+                print("usage: send <device> <action> [seconds]")
                 return 2
-            res = await client.send({"device": argv[1], "action": argv[2]})
+            proposed = {"device": argv[1], "action": argv[2]}
+            if len(argv) == 4:
+                try:
+                    proposed["duration_seconds"] = float(argv[3])
+                except ValueError:
+                    print("seconds must be a number")
+                    return 2
+            res = await client.send(proposed)
         elif cmd == "state":
             res = await client.get_state()
         else:

@@ -105,6 +105,82 @@ def test_rejects_anything_outside_allowlist(ctl, device, action):
         ctl.execute(device, action)
 
 
+# ---------------- timed actions: "siren for 3 seconds", "blink all for 10 seconds" ----------------
+# S has buzzer_max_seconds=0.5, max_blink_seconds=0.3, so 0.2 / 0.1 are "shorter than the safety limit".
+def test_siren_duration_is_honoured_not_the_full_limit(ctl):
+    out = ctl.execute_ex("buzzer", "siren", 0.2)
+    assert out.duration_seconds == 0.2 and not out.clamped
+    time.sleep(0.1)
+    assert ctl.state()["buzzer_active"]
+    time.sleep(0.25)                     # 0.35 s in: past the 0.2 s asked for, well before the 0.5 s limit
+    assert not ctl.state()["buzzer_active"] and ctl.state()["tasks"] == []
+
+
+def test_blink_all_duration_stops_on_time(ctl):
+    ctl.execute("all_leds", "blink_all", 0.1)
+    time.sleep(0.2)                      # past 0.1 s, before the 0.3 s limit
+    assert ctl.state()["tasks"] == [] and not any(ctl.state()["leds"].values())
+
+
+def test_blink_never_sleeps_past_its_deadline():
+    slow = Settings(led_pins=S.led_pins, buzzer_pin=23, blink_interval_seconds=0.5, max_blink_seconds=60)
+    c = HardwareController(MockDriver(slow), slow)
+    try:
+        c.execute("led_1", "blink", 0.2)     # one whole 0.5 s interval would have overshot this
+        time.sleep(0.35)
+        assert c.state()["tasks"] == [] and not c.state()["leds"]["led_1"]
+    finally:
+        c.close()
+
+
+def test_duration_longer_than_the_safety_limit_is_shortened_and_reported(ctl):
+    out = ctl.execute_ex("buzzer", "siren", 30)
+    assert out.clamped and out.duration_seconds == S.buzzer_max_seconds
+    out = ctl.execute_ex("all_leds", "blink_all", 30)
+    assert out.clamped and out.duration_seconds == S.max_blink_seconds
+
+
+def test_timed_on_switches_off_by_itself(ctl):
+    ctl.execute("led_1", "on", 0.1)
+    assert ctl.state()["leds"]["led_1"]
+    assert "led_1" not in ctl.state()["tasks"]       # a timed-on light is not "blinking"
+    time.sleep(0.2)
+    assert not ctl.state()["leds"]["led_1"]
+
+
+def test_newer_command_cancels_the_timer(ctl):
+    ctl.execute("led_1", "on", 0.1)
+    ctl.execute("led_1", "on")                       # plain "on": stays on, the old timer must not turn it off
+    time.sleep(0.2)
+    assert ctl.state()["leds"]["led_1"]
+
+
+def test_buzzer_beep_and_repeated_beep_with_duration(ctl):
+    ctl.execute("buzzer", "beep", 0.2)
+    time.sleep(0.1)
+    assert ctl.state()["buzzer_active"]              # one steady tone for the whole time
+    time.sleep(0.2)
+    assert not ctl.state()["buzzer_active"]
+    ctl.execute("buzzer", "repeated_beep", 0.3)
+    time.sleep(0.45)
+    assert not ctl.state()["buzzer_active"] and ctl.state()["tasks"] == []
+
+
+def test_no_duration_behaves_as_before(ctl):
+    assert ctl.execute_ex("led_1", "on").duration_seconds is None
+    assert ctl.execute_ex("buzzer", "siren").duration_seconds == S.buzzer_max_seconds
+
+
+@pytest.mark.parametrize("device,action,duration", [
+    ("led_1", "off", 3), ("led_1", "toggle", 3), ("buzzer", "stop", 3), ("all_leds", "all_off", 3),
+    ("buzzer", "siren", 0), ("buzzer", "siren", -1), ("buzzer", "siren", float("nan")),
+    ("buzzer", "siren", float("inf")), ("buzzer", "siren", "3"), ("buzzer", "siren", True),
+])
+def test_rejects_bad_durations(ctl, device, action, duration):
+    with pytest.raises(ActionRejected):
+        ctl.execute(device, action, duration)
+
+
 def test_allowlist_matches_schema_expectations():
     assert set(ALLOWLIST) == {"led_1", "led_2", "led_3", "all_leds", "buzzer"}
 
@@ -115,6 +191,16 @@ def test_api_health_schema_action(client):
     r = client.post("/action", json={"device": "led_1", "action": "on"})
     assert r.status_code == 200 and r.json()["state"]["leds"]["led_1"] is True
     assert client.post("/safe-off").json()["state"]["leds"]["led_1"] is False
+
+
+def test_api_duration(client):
+    r = client.post("/action", json={"device": "buzzer", "action": "siren", "duration_seconds": 0.2})
+    assert r.status_code == 200 and r.json()["duration_seconds"] == 0.2 and r.json()["clamped"] is False
+    r = client.post("/action", json={"device": "buzzer", "action": "siren", "duration_seconds": 30})
+    assert r.json()["clamped"] is True and r.json()["duration_seconds"] == S.buzzer_max_seconds
+    assert client.post("/action", json={"device": "led_1", "action": "off", "duration_seconds": 3}).status_code == 400
+    assert client.post("/action", json={"device": "buzzer", "action": "siren", "duration_seconds": -1}).status_code == 422
+    assert client.post("/action", json={"device": "buzzer", "action": "siren", "duration_seconds": 0}).status_code == 422
 
 
 def test_api_rejects_bad_requests(client):

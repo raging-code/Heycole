@@ -22,7 +22,7 @@ from ..verification.store import VoiceAuthStore
 
 def _command_item(c) -> Dict[str, Any]:
     return {"phrase": c.phrase, "display": c.display, "use_count": c.use_count, "enabled": c.enabled,
-            "actions": [{"device": a.device, "action": a.action} for a in c.actions]}
+            "actions": [a.model_dump(exclude_none=True) for a in c.actions]}
 
 
 def _commands_view(path) -> Dict[str, Any]:

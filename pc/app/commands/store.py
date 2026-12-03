@@ -89,7 +89,7 @@ class CommandStore:
         exists = self._db.execute("SELECT 1 FROM commands WHERE phrase=?", (phrase,)).fetchone() is not None
         if not exists and self.count() >= MAX_COMMANDS:
             raise CommandStoreError(f"I can only remember {MAX_COMMANDS} commands. Forget one first.")
-        payload = json.dumps([{"device": a.device, "action": a.action} for a in acts])
+        payload = json.dumps([a.model_dump(exclude_none=True) for a in acts])
         self._db.execute(
             "INSERT INTO commands(phrase, display, actions, created, enabled) VALUES(?,?,?,?,?) "
             "ON CONFLICT(phrase) DO UPDATE SET display=excluded.display, actions=excluded.actions, "

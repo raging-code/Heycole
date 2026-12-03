@@ -7,11 +7,23 @@ re-validates independently (belt and suspenders, plan Section 7.2).
 from __future__ import annotations
 
 import json
-from typing import Any
+import math
+from typing import Any, Optional
 
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from .allowlist import ALLOWLIST
+
+# Actions that may carry duration_seconds ("siren for 3 seconds"). Keep in step with pi/app/controller.py.
+TIMED_ACTIONS = {
+    "led_1": frozenset(["on", "blink"]),
+    "led_2": frozenset(["on", "blink"]),
+    "led_3": frozenset(["on", "blink"]),
+    "all_leds": frozenset(["all_on", "blink_all"]),
+    "buzzer": frozenset(["beep", "repeated_beep", "siren"]),
+}
+MIN_DURATION_SECONDS = 0.5
+MAX_DURATION_SECONDS = 60.0
 
 
 class ActionValidationError(ValueError):
@@ -23,6 +35,14 @@ class HardwareAction(BaseModel):
 
     device: str
     action: str
+    duration_seconds: Optional[float] = None   # None = no time limit asked for (the Pi's own safety limits still apply)
+
+    @field_validator("duration_seconds", mode="before")
+    @classmethod
+    def _no_bool(cls, v):
+        if isinstance(v, bool):                 # True would silently become 1.0
+            raise ValueError("duration_seconds must be a number")
+        return v
 
     @model_validator(mode="after")
     def _check_allowlist(self):
@@ -30,6 +50,13 @@ class HardwareAction(BaseModel):
             raise ValueError(f"unknown device {self.device!r}")
         if self.action not in ALLOWLIST[self.device]:
             raise ValueError(f"action {self.action!r} is not allowed for {self.device!r}")
+        d = self.duration_seconds
+        if d is not None:
+            if self.action not in TIMED_ACTIONS.get(self.device, ()):
+                raise ValueError(f"action {self.action!r} on {self.device!r} does not take a duration")
+            if not (math.isfinite(d) and MIN_DURATION_SECONDS <= d <= MAX_DURATION_SECONDS):
+                raise ValueError(
+                    f"duration must be between {MIN_DURATION_SECONDS:g} and {MAX_DURATION_SECONDS:g} seconds")
         return self
 
 

@@ -51,6 +51,23 @@ def test_several_actions_are_all_sent():
     assert [json.loads(r.content)["device"] for r in pi.requests] == ["led_1", "buzzer"]
 
 
+def test_duration_is_sent_to_the_pi():
+    pi = Pi()
+    assert run("turn on the siren for 3 seconds", pi) == "Siren on for 3 seconds."
+    assert run("please blink all led for 10 seconds", pi) == "All lights blinking for 10 seconds."
+    assert [json.loads(r.content) for r in pi.requests] == [
+        {"device": "buzzer", "action": "siren", "duration_seconds": 3.0},
+        {"device": "all_leds", "action": "blink_all", "duration_seconds": 10.0},
+    ]
+
+
+def test_pi_safety_limit_is_spoken_not_hidden():
+    def limited(req):
+        return httpx.Response(200, json={"accepted": True, "state": STATE, "duration_seconds": 10.0, "clamped": True})
+    reply = run("turn on the siren for 30 seconds", Pi(limited))
+    assert reply.startswith("Siren on for 30 seconds.") and "safety limit is 10 seconds" in reply
+
+
 def test_status_question_reads_state_and_sends_no_action():
     pi = Pi()
     assert run("is the red light on", pi) == "Red light and green light are on."

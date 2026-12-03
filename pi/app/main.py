@@ -7,7 +7,7 @@ Endpoints
     GET  /health     liveness + fault report (no auth; reveals nothing sensitive)
     GET  /schema     the allowlist this Pi enforces
     GET  /state      current LED/buzzer state          [token if configured]
-    POST /action     {"device": ..., "action": ...}     [token if configured]
+    POST /action     {"device": ..., "action": ..., "duration_seconds": 3 (optional)}  [token if configured]
     POST /safe-off   turn everything off                [token if configured]
 
 Optional shared secret: set HARDWARE_API_TOKEN on both machines and send it
@@ -21,7 +21,7 @@ import secrets
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from .allowlist import ALLOWLIST
 from .config import Settings, load_settings
@@ -29,13 +29,15 @@ from .controller import ActionRejected, HardwareController
 from .drivers import make_driver
 
 log = logging.getLogger("heycole.pi")
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 
 class ActionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     device: str
     action: str
+    # Optional: run a timed action (blink, siren, on, ...) for exactly this long. Shortened to the safety limit.
+    duration_seconds: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
 
 def create_app(settings: Settings | None = None, driver=None) -> FastAPI:
@@ -84,10 +86,11 @@ def create_app(settings: Settings | None = None, driver=None) -> FastAPI:
     @app.post("/action", dependencies=[Depends(require_token)])
     def action(req: ActionRequest, c: HardwareController = Depends(get_controller)):
         try:
-            new_state = c.execute(req.device, req.action)  # re-validates independently of the PC
+            out = c.execute_ex(req.device, req.action, req.duration_seconds)  # re-validates independently of the PC
         except ActionRejected as exc:
             raise HTTPException(status_code=400, detail={"accepted": False, "reason": str(exc)})
-        return {"accepted": True, "device": req.device, "action": req.action, "state": new_state}
+        return {"accepted": True, "device": req.device, "action": req.action, "state": out.state,
+                "duration_seconds": out.duration_seconds, "clamped": out.clamped}
 
     @app.post("/safe-off", dependencies=[Depends(require_token)])
     def safe_off(c: HardwareController = Depends(get_controller)):

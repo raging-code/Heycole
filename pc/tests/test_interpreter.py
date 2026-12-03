@@ -194,3 +194,63 @@ def test_speaker_sound_noise_are_not_the_buzzer(text):
 ])
 def test_buzzer_commands_still_work(text, expected):
     assert acts(text) == (Kind.ACTION, expected)
+
+
+# ---------------- durations: "siren for 3 seconds", "blink all led for 10 seconds" ----------------
+def timed(text, cfg=CFG):
+    r = interpret(text, cfg)
+    return r.kind, [(a.device, a.action, a.duration_seconds) for a in r.actions]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("turn on the siren for 3 seconds", [("buzzer", "siren", 3.0)]),                  # reported by the user
+    ("please blink all led for 10 seconds", [("all_leds", "blink_all", 10.0)]),       # reported by the user
+    ("Hey Cole, turn on the siren for three seconds.", [("buzzer", "siren", 3.0)]),
+    ("sound the alarm for 5 secs", [("buzzer", "siren", 5.0)]),
+    ("siren for a second", [("buzzer", "siren", 1.0)]),
+    ("blink the red light for ten seconds", [("led_1", "blink", 10.0)]),
+    ("blink all the lights for half a minute", [("all_leds", "blink_all", 30.0)]),
+    ("blink all the lights for 1 minute", [("all_leds", "blink_all", 60.0)]),
+    ("turn on the red light for 5 seconds", [("led_1", "on", 5.0)]),
+    ("turn on all the lights for twenty five seconds", [("all_leds", "all_on", 25.0)]),
+    ("turn on the buzzer for 2 seconds", [("buzzer", "beep", 2.0)]),
+    ("keep beeping for 4 seconds", [("buzzer", "repeated_beep", 4.0)]),
+    ("blink the red and green light for 2.5 seconds", [("led_1", "blink", 2.5), ("led_2", "blink", 2.5)]),
+    ("for 5 seconds blink the red light", [("led_1", "blink", 5.0)]),
+    ("pakislap ang pula ng 5 segundo", [("led_1", "blink", 5.0)]),
+    ("blink the red light for 0 seconds", [("led_1", "blink", 0.5)]),                 # never shorter than the minimum
+])
+def test_durations(text, expected):
+    assert timed(text) == (Kind.ACTION, expected)
+
+
+def test_each_action_gets_its_own_duration():
+    assert timed("turn on the siren for 3 seconds and blink all the lights for 10 seconds") == (
+        Kind.ACTION, [("buzzer", "siren", 3.0), ("all_leds", "blink_all", 10.0)])
+    assert timed("blink the red light for 5 seconds then beep") == (
+        Kind.ACTION, [("led_1", "blink", 5.0), ("buzzer", "beep", None)])
+
+
+def test_duration_is_spoken_back():
+    assert interpret("turn on the siren for 3 seconds", CFG).reply == "Siren on for 3 seconds."
+    assert interpret("please blink all led for 10 seconds", CFG).reply == "All lights blinking for 10 seconds."
+    assert interpret("blink the red light for 1 second", CFG).reply == "Red light blinking for 1 second."
+
+
+def test_too_long_is_capped_and_said():
+    kind, acts = timed("blink all lights for 5 minutes")
+    assert acts == [("all_leds", "blink_all", 60.0)]
+    assert "longest I can do" in interpret("blink all lights for 5 minutes", CFG).reply
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("turn on the siren", [("buzzer", "siren", None)]),
+    ("blink all the lights", [("all_leds", "blink_all", None)]),
+    ("turn on the red light", [("led_1", "on", None)]),
+    ("beep", [("buzzer", "beep", None)]),
+    ("turn off the red light for 5 seconds", [("led_1", "off", None)]),   # a time means nothing for "off"
+    ("turn on the red light in 3 seconds", [("led_1", "on", None)]),      # "in 3 seconds" is a delay, not a length
+    ("stop", [("buzzer", "stop", None)]),
+])
+def test_no_duration_when_none_was_asked_for(text, expected):
+    assert timed(text) == (Kind.ACTION, expected)

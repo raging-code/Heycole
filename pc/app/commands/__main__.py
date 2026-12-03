@@ -21,7 +21,7 @@ def main(argv=None):
             if not cmds:
                 print("No learned commands yet.")
             for c in cmds:
-                acts = ", ".join(f"{x.device}:{x.action}" for x in c.actions)
+                acts = ", ".join(f"{x.device}:{x.action}" + (f" ({x.duration_seconds:g}s)" if x.duration_seconds else "") for x in c.actions)
                 print(f"  {c.display:<24} {acts}   (used {c.use_count}x)")
             return 0
         text = " ".join(a.text)

@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import List
 
 from .config import InterpreterConfig
-from .parser import Interpretation, Kind
+from .parser import Interpretation, Kind, _spoken_duration
 
 
 def _join(names: List[str]) -> str:
@@ -49,10 +49,18 @@ def status_reply(state: dict, cfg: InterpreterConfig) -> str:
 
 async def run_turn(result: Interpretation, client, cfg: InterpreterConfig) -> str:
     if result.kind is Kind.ACTION:
+        shortened = None
         for action in result.actions:
-            res = await client.send({"device": action.device, "action": action.action})
+            payload = {"device": action.device, "action": action.action}
+            if action.duration_seconds is not None:
+                payload["duration_seconds"] = action.duration_seconds
+            res = await client.send(payload)
             if not res.ok:
                 return res.spoken_summary()
+            if res.clamped and res.duration_seconds:
+                shortened = res.duration_seconds
+        if shortened:   # the Pi's safety limit is shorter than what was asked: say so instead of confirming a lie
+            return f"{result.reply} My safety limit is {_spoken_duration(shortened)}, so it will stop then."
         return result.reply
     if result.kind is Kind.STATUS:
         res = await client.get_state()

@@ -21,7 +21,10 @@ import unicodedata
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
-from ..validator import ActionValidationError, HardwareAction, validate_action
+from ..validator import (
+    MAX_DURATION_SECONDS, MIN_DURATION_SECONDS, TIMED_ACTIONS,
+    ActionValidationError, HardwareAction, validate_action,
+)
 from .config import InterpreterConfig, load_interpreter_config
 from .tagalog import english_colours, to_english
 
@@ -57,6 +60,60 @@ def normalise(text: str) -> str:
     t = FILLER.sub(" ", t)
     t = re.sub(r"\b(" + "|".join(NUMBER_WORDS) + r")\b", lambda m: NUMBER_WORDS[m.group(1)], t)
     return re.sub(r"\s+", " ", t).strip()
+
+
+# ---------------- durations: "for 3 seconds", "ten seconds", "half a minute" ----------------
+# Before anything else is done to the sentence, every duration phrase is swapped for a one-word marker
+# (zdur30 = 3.0 s). The marker rides along through the Tagalog/filler clean-up and the clause splitter, so
+# "siren for 3 seconds and blink red for 10 seconds" gives each action its OWN time. It is turned back
+# into seconds, per clause, in _take_duration().
+_ONES = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+         "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+         "seventeen": 17, "eighteen": 18, "nineteen": 19}
+_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60}
+_NUM_WORD = (r"(?:(?:" + "|".join(_TENS) + r")(?:[\s-]+(?:" + "|".join(k for k, v in _ONES.items() if v < 10) + r"))?"
+             r"|" + "|".join(sorted(_ONES, key=len, reverse=True)) + r")")
+_DURATION_RE = re.compile(
+    r"\b(?:(?P<pre>for|during|over|within|next|after|in|every|wait|than)\s+)?"
+    r"(?:(?:about|around|exactly|just)\s+)?"
+    r"(?:(?P<half>half\s+an?)|(?P<art>an?)|(?P<num>\d+(?:\.\d+)?|" + _NUM_WORD + r"))"
+    r"\s*-?\s*(?P<unit>seconds?|secs?|minutes?|mins?|segundos?|minuto)\b")
+_DELAY_WORDS = {"after", "in", "every", "wait", "than"}      # "in 3 seconds" is a delay, not a length of time
+_MARK_RE = re.compile(r"\bzdur(\d+)\b")
+
+
+def _words_to_number(num: str) -> float:
+    if re.fullmatch(r"\d+(?:\.\d+)?", num):
+        return float(num)
+    return float(sum(_TENS.get(w, 0) + _ONES.get(w, 0) for w in re.split(r"[\s-]+", num)))
+
+
+def _mark_durations(text: str) -> str:
+    def swap(m: "re.Match") -> str:
+        if m.group("pre") in _DELAY_WORDS:
+            return m.group(0)
+        if m.group("art") and m.group("pre") != "for":          # "a second light" is a light, not a time
+            return m.group(0)
+        unit = 60.0 if m.group("unit").startswith("min") else 1.0
+        n = 0.5 if m.group("half") else 1.0 if m.group("art") else _words_to_number(m.group("num"))
+        return f" zdur{int(round(n * unit * 10))} "
+    return _DURATION_RE.sub(swap, text.lower().replace("’", "'"))
+
+
+def _take_duration(clause: str) -> Tuple[str, Optional[float]]:
+    """Remove the duration marker from a clause. Returns (clause, seconds or None)."""
+    found = _MARK_RE.findall(clause)
+    if not found:
+        return clause, None
+    return re.sub(r"\s+", " ", _MARK_RE.sub(" ", clause)).strip(), int(found[-1]) / 10.0
+
+
+def _spoken_duration(seconds: float) -> str:
+    if seconds >= 60 and seconds % 60 == 0:
+        m = int(seconds // 60)
+        return f"{m} minute{'' if m == 1 else 's'}"
+    n = int(seconds) if float(seconds).is_integer() else round(seconds, 1)
+    return f"{n} second{'' if n == 1 else 's'}"
 
 
 _VERBS = [   # (regex, token) applied in order on the normalised text. Device words are never consumed.
@@ -125,7 +182,7 @@ class _Need(Exception):
 
 def interpret(text: str, cfg: Optional[InterpreterConfig] = None) -> Interpretation:
     cfg = cfg or load_interpreter_config()
-    norm = normalise(text)
+    norm = normalise(_mark_durations(text))
     if not norm:
         return Interpretation(Kind.UNKNOWN, (), "Sorry, I didn't catch that.", norm)
     canon = canonicalise(norm)
@@ -134,25 +191,37 @@ def interpret(text: str, cfg: Optional[InterpreterConfig] = None) -> Interpretat
     if STATUS_RE.search(norm) and not _has_verb(canonicalise(STATUS_RE.sub(" ", norm))):
         return Interpretation(Kind.STATUS, (), "Let me check.", norm)
 
-    actions: List[Tuple[str, str]] = []
+    actions: List[Tuple[str, str, Optional[float]]] = []
+    too_long = False
     try:
         clauses = _split_clauses(canon)
         if not clauses:
             raise _Need(Kind.UNKNOWN, _help(cfg))
         for clause in clauses:
-            for pair in _clause_actions(clause, cfg):
-                if pair not in actions:
-                    actions.append(pair)
+            clause, secs = _take_duration(clause)
+            if secs is not None:
+                too_long = too_long or secs > MAX_DURATION_SECONDS
+                secs = min(max(secs, MIN_DURATION_SECONDS), MAX_DURATION_SECONDS)
+            for dev, act in _clause_actions(clause, cfg):
+                # a time only means something for actions that run for a while ("turn OFF the light for 5 s" does not)
+                triple = (dev, act, secs if act in TIMED_ACTIONS.get(dev, ()) else None)
+                if triple not in actions:
+                    actions.append(triple)
     except _Need as need:
         return Interpretation(need.kind, (), need.reply, norm)
 
     if len(actions) > cfg.max_actions:
         return Interpretation(Kind.UNKNOWN, (), f"That is too many things at once. Please give me up to {cfg.max_actions}.", norm)
     try:
-        validated = tuple(validate_action({"device": d, "action": a}) for d, a in actions)
+        validated = tuple(
+            validate_action({"device": d, "action": a, **({"duration_seconds": t} if t is not None else {})})
+            for d, a, t in actions)
     except ActionValidationError:
         return Interpretation(Kind.UNKNOWN, (), _help(cfg), norm)
-    return Interpretation(Kind.ACTION, validated, _confirmation(validated, cfg), norm)
+    reply = _confirmation(validated, cfg)
+    if too_long and any(a.duration_seconds == MAX_DURATION_SECONDS for a in validated):
+        reply += " That is the longest I can do."
+    return Interpretation(Kind.ACTION, validated, reply, norm)
 
 
 def _help(cfg: InterpreterConfig) -> str:
@@ -273,8 +342,12 @@ def _confirmation(actions, cfg: InterpreterConfig) -> str:
     parts = []
     for a in actions:
         name = cfg.spoken_name(a.device)
+        span = f" for {_spoken_duration(a.duration_seconds)}" if a.duration_seconds else ""
         if a.device == "buzzer":
-            parts.append({"beep": "Beep.", "repeated_beep": "Beeping.", "siren": "Siren on.", "stop": "Buzzer off."}[a.action])
+            if a.duration_seconds:
+                parts.append({"beep": "Buzzer on", "repeated_beep": "Beeping", "siren": "Siren on"}[a.action] + span + ".")
+            else:
+                parts.append({"beep": "Beep.", "repeated_beep": "Beeping.", "siren": "Siren on.", "stop": "Buzzer off."}[a.action])
         else:
-            parts.append(f"{name.capitalize()} {_ACTION_WORDS[(a.action, None)]}.")
+            parts.append(f"{name.capitalize()} {_ACTION_WORDS[(a.action, None)]}{span}.")
     return " ".join(parts)

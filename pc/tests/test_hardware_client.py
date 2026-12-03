@@ -50,6 +50,24 @@ def test_validator_accepts_and_normalises():
     assert "buzzer: beep, repeated_beep, siren, stop" in describe_allowed_actions()
 
 
+def test_validator_duration_rules():
+    a = validate_action({"device": "buzzer", "action": "siren", "duration_seconds": 3})
+    assert a.duration_seconds == 3.0
+    assert validate_action({"device": "buzzer", "action": "siren"}).duration_seconds is None
+    for bad in (
+        {"device": "led_1", "action": "off", "duration_seconds": 3},        # "off" cannot be timed
+        {"device": "buzzer", "action": "stop", "duration_seconds": 3},
+        {"device": "buzzer", "action": "siren", "duration_seconds": 0},
+        {"device": "buzzer", "action": "siren", "duration_seconds": -2},
+        {"device": "buzzer", "action": "siren", "duration_seconds": 61},    # above the PC-side maximum
+        {"device": "buzzer", "action": "siren", "duration_seconds": float("nan")},
+        {"device": "buzzer", "action": "siren", "duration_seconds": True},
+        {"device": "buzzer", "action": "siren", "duration_seconds": "abc"},
+    ):
+        with pytest.raises(ActionValidationError):
+            validate_action(bad)
+
+
 # ---------------- client ----------------
 async def test_send_ok():
     pi = Pi()
@@ -57,6 +75,15 @@ async def test_send_ok():
         r = await c.send({"device": "led_1", "action": "on"})
     assert r.ok and r.link_state == LinkState.CONNECTED
     assert json.loads(pi.requests[0].content) == {"device": "led_1", "action": "on"}
+
+
+async def test_duration_is_sent_and_clamp_is_reported():
+    body = {**OK_BODY, "duration_seconds": 10.0, "clamped": True}
+    pi = Pi(lambda req: httpx.Response(200, json=body))
+    async with make(pi) as c:
+        r = await c.send({"device": "buzzer", "action": "siren", "duration_seconds": 30})
+    assert json.loads(pi.requests[0].content) == {"device": "buzzer", "action": "siren", "duration_seconds": 30.0}
+    assert r.ok and r.clamped and r.duration_seconds == 10.0
 
 
 async def test_invalid_action_never_touches_network():

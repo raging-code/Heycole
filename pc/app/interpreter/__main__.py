@@ -23,7 +23,8 @@ from .runner import run_turn
 def show(r: Interpretation) -> None:
     if r.kind is Kind.ACTION:
         for a in r.actions:
-            print(f"  ACTION  {a.device} -> {a.action}")
+            span = f"  for {a.duration_seconds:g} s" if a.duration_seconds else ""
+            print(f"  ACTION  {a.device} -> {a.action}{span}")
     else:
         print(f"  {r.kind.value.upper()}")
     print(f'  say     "{r.reply}"')

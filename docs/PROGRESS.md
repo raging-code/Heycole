@@ -37,6 +37,7 @@ column yourself as you run each patch.
 | 22   | PC: enrolling / voice test no longer counts towards the 3-unrecognised-voices lock | Applied (docs/PART22.md) |
 | 23   | PC: speed (speaker model threads, automatic Whisper threads, shared models, parallel start-up, pre-made replies) | Applied (docs/PART23.md) |
 | 24   | PC: "unrecognised voice" wording instead of "not enrolled" | Applied (docs/PART24.md; rebuild the page: npm run build) |
+| 25   | Timed actions: "siren for 3 seconds" / "blink all for 10 seconds" now run exactly that long (Pi + PC) | Applied (docs/PART25.md; copy BOTH pi/ and pc/ and restart the Pi service) |
 
 ## Notes
 

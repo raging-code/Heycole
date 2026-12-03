@@ -56,8 +56,12 @@ def result(rep, interpretation: Any, reply: str, dry_run: bool) -> None:
     """
     if _kind(interpretation) != "action":
         return
-    if dry_run or reply == getattr(interpretation, "reply", None):
-        actions = [{"device": a.device, "action": a.action} for a in getattr(interpretation, "actions", ())]
+    said = getattr(interpretation, "reply", None)
+    # run_turn may add a sentence after the interpreter's own reply (e.g. "My safety limit is 10 seconds"): still a success
+    if dry_run or reply == said or (said and reply.startswith(said)):
+        actions = [{"device": a.device, "action": a.action,
+                    **({"duration_seconds": a.duration_seconds} if getattr(a, "duration_seconds", None) else {})}
+                   for a in getattr(interpretation, "actions", ())]
         rep.emit("action", actions=actions, text=reply, dry_run=bool(dry_run))
     else:
         rep.emit("error", message=reply)
