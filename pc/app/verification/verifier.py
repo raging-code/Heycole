@@ -93,8 +93,11 @@ class AttemptTracker:
     ways (admin password, recovery code) come with Part 7 and call reset().
     """
 
-    def __init__(self, limit: int):
+    def __init__(self, limit: int, count_not_enrolled: bool = False):
         self.limit = limit
+        # Part 20: with no voice enrolled every voice is unrecognised. The voice loop turns this on so that
+        # `limit` unrecognised voices in a row lock Cole even then (default off keeps the old behaviour).
+        self.count_not_enrolled = count_not_enrolled
         self.consecutive_failures = 0
         self.locked = False
 
@@ -102,7 +105,7 @@ class AttemptTracker:
         if result.band is Band.ACCEPTED:
             self.consecutive_failures = 0
             self.locked = False
-        elif result.band is Band.FAILED:
+        elif result.band is Band.FAILED or (self.count_not_enrolled and result.band is Band.NOT_ENROLLED):
             self.consecutive_failures += 1
             if self.consecutive_failures >= self.limit:
                 self.locked = True

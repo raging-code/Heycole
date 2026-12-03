@@ -70,7 +70,7 @@ def test_mic_released_even_if_speech_fails():
 
 
 def test_config_loads_from_repo_and_ignores_old_piper_keys(tmp_path):
-    assert load_tts_config().engine == "sapi"
+    assert load_tts_config().engine in ("sapi", "edge")      # Part 19: the repo file uses the natural voice
     p = tmp_path / "s.yaml"
     p.write_text('tts:\n  engine: "piper"\n  voice_dir: "./x"\n')
     assert load_tts_config(p).engine == "sapi"

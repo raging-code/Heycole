@@ -31,6 +31,8 @@ column yourself as you run each patch.
 | 16   | PC: one-word wake spellings (HECOL), slow-path diagnostic | Applied (docs/PART16.md) |
 | 17   | PC: fast-model hint, quicker spoken replies, more wake spellings | Applied (docs/PART17.md) |
 | 18   | PC: Hold-to-talk button on the dashboard (no wake phrase) | Applied (docs/PART18.md; rebuild the page: npm run build) |
+| 19   | PC: natural voice (Andrew) with Windows-voice fallback | Applied (docs/PART19.md; pip install -U edge-tts) |
+| 20   | PC: beep on unrecognised voice, lock after 3 (even if not enrolled), steadier Pi link, .gitignore | Applied (docs/PART20.md) |
 
 ## Notes
 

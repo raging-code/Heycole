@@ -74,6 +74,9 @@ class HardwareClient:
         api_token: str = "",
         backoff_seconds: float = 0.2,
         transport: Optional[httpx.AsyncBaseTransport] = None,
+        probe_timeout_seconds: Optional[float] = None,   # Part 20: /health may wait longer than a command
+        probe_attempts: int = 1,                         # Part 20: tries per /health probe
+        probe_failures_before_down: int = 1,             # Part 20: failed probes in a row before CONNECTED drops
     ):
         self.base_url = f"http://{host}:{port}"
         self._retries = max(1, int(retry_attempts))
@@ -85,7 +88,12 @@ class HardwareClient:
             timeout=httpx.Timeout(timeout_seconds),
             headers=headers,
             transport=transport,
+            limits=httpx.Limits(max_keepalive_connections=0),   # Part 20: never reuse a connection the Pi may have just closed
         )
+        self._probe_kw = {"timeout": probe_timeout_seconds} if probe_timeout_seconds else {}
+        self._probe_attempts = max(1, int(probe_attempts))
+        self._down_after = max(1, int(probe_failures_before_down))
+        self._probe_failures = 0
         self._state = LinkState.UNKNOWN
         self._last_probe = 0.0
         self._listeners: list[Callable[[LinkState, LinkState], Any]] = []
@@ -102,6 +110,8 @@ class HardwareClient:
 
     def _set_state(self, new: LinkState) -> None:
         old, self._state = self._state, new
+        if new == LinkState.CONNECTED:
+            self._probe_failures = 0
         if old != new:
             log.warning("Pi link: %s -> %s", old.value, new.value)
             for cb in self._listeners:
@@ -166,10 +176,19 @@ class HardwareClient:
     async def health(self) -> bool:
         """Probe /health; updates link state. True if the Pi is healthy."""
         self._last_probe = time.monotonic()
-        try:
-            resp = await self._http.get("/health")
-        except httpx.HTTPError:
-            self._set_state(LinkState.PI_UNREACHABLE)
+        resp = None
+        for attempt in range(1, self._probe_attempts + 1):
+            try:
+                resp = await self._http.get("/health", **self._probe_kw)
+                break
+            except httpx.HTTPError:
+                if attempt < self._probe_attempts:
+                    await asyncio.sleep(self._backoff)
+        if resp is None:
+            # A CONNECTED link only drops after several failed probes in a row; one lost packet is not an outage.
+            self._probe_failures += 1
+            if self._state != LinkState.CONNECTED or self._probe_failures >= self._down_after:
+                self._set_state(LinkState.PI_UNREACHABLE)
             return False
         if resp.status_code == 200:
             self._set_state(LinkState.CONNECTED)
@@ -255,6 +274,9 @@ def load_client(config_path=None, **overrides) -> HardwareClient:
         retry_attempts=int(cfg.get("retry_attempts", 3)),
         recovery_probe_interval_seconds=float(cfg.get("recovery_probe_interval_seconds", 5.0)),
         api_token=os.environ.get("PI_API_TOKEN", ""),
+        probe_timeout_seconds=float(cfg.get("probe_timeout_seconds", 4.0)),
+        probe_attempts=int(cfg.get("probe_attempts", 2)),
+        probe_failures_before_down=int(cfg.get("probe_failures_before_down", 2)),
     )
     kwargs.update(overrides)
     return HardwareClient(**kwargs)

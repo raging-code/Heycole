@@ -34,6 +34,7 @@ llama-cpp-python>=0.2.0
 
 # --- Part 10: TTS (Windows built-in voices; falls back to PowerShell, then to printing) ---
 pywin32>=306; sys_platform == "win32"
+edge-tts>=6.1                 # Part 19: natural voice (needs internet; falls back to the Windows voice)
 
 # --- Part 11: dashboard backend ---
 fastapi>=0.111

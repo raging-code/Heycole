@@ -3,6 +3,7 @@ plus anything the dashboard saved in system.db (Part 11F). A saved dashboard val
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, fields
 from pathlib import Path
 
@@ -20,11 +21,12 @@ class TTSConfigError(ValueError):
 
 @dataclass
 class TTSConfig:
-    engine: str = "sapi"      # sapi = the voices built into Windows. (piper may come later, same interface)
+    engine: str = "sapi"      # "sapi" = the voices built into Windows; "edge" = natural neural voice (Part 19)
     voice: str = ""           # part of a voice name, e.g. "zira" or "david"; "" = Windows default voice
     rate: int = 0             # -10 (slow) .. 10 (fast); 0 = normal
     volume: int = 100         # 0 .. 100
     enabled: bool = True      # false = print replies instead of speaking them
+    edge_voice: str = "en-US-AndrewMultilingualNeural"   # Part 19: the voice used when engine is "edge"
 
 
 def load_tts_config(path=None, overrides=None) -> TTSConfig:
@@ -45,8 +47,10 @@ def load_tts_config(path=None, overrides=None) -> TTSConfig:
     cfg = TTSConfig(**raw)
     if str(cfg.engine).lower() == "piper":
         cfg.engine = "sapi"   # Piper is not installed in this build; fall back to Windows voices
-    if cfg.engine != "sapi":
-        raise TTSConfigError(f"tts.engine must be 'sapi' (got '{cfg.engine}')")
+    if cfg.engine not in ("sapi", "edge"):
+        raise TTSConfigError(f"tts.engine must be 'sapi' or 'edge' (got '{cfg.engine}')")
+    if cfg.engine == "edge" and not re.fullmatch(r"[A-Za-z0-9-]{3,60}", str(cfg.edge_voice or "")):
+        raise TTSConfigError("tts.edge_voice must be a voice name like en-US-AndrewMultilingualNeural")
     if not -10 <= int(cfg.rate) <= 10:
         raise TTSConfigError("tts.rate must be between -10 and 10")
     if not 0 <= int(cfg.volume) <= 100:

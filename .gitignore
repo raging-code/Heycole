@@ -34,3 +34,15 @@ pc/app/dashboard_frontend/.vite/
 pc/data/audio_debug/
 
 pc/data/ptt/
+
+# Large model / voice-sample files (GitHub rejects files over 100 MB). Keep them on disk, not in git.
+data/voice_samples/
+data/voice_samples2/
+pc/data/voice_samples/
+pc/data/voice_samples2/
+*.onnx
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.gguf

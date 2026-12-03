@@ -62,7 +62,8 @@ llm:
   runtime: "llama.cpp"
 
 tts:                          # Part 10 / patch 09d: Windows built-in voices (SAPI), no download
-  engine: sapi
+  engine: edge                # Part 19: natural voice (needs: pip install edge-tts). "sapi" = the robotic Windows voices
+  edge_voice: "en-US-AndrewMultilingualNeural"   # Part 19: Andrew. Others: en-US-AvaMultilingualNeural, en-US-BrianMultilingualNeural
   voice: ""                   # part of a voice name, e.g. "zira" or "david"; "" = Windows default
   rate: 3                     # Part 17: 0 -> 3 (replies finish sooner); -10 (slow) .. 10 (fast)
   volume: 100                 # 0 .. 100

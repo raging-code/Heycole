@@ -69,6 +69,7 @@ def cmd_listen(cfg, a):
                                 load_verification_config)
     from ..hardware_client import load_client
     from ..credentials import UnlockWatcher
+    from ..verification.watch import VoiceprintWatcher    # Part 19
     from ..ptt import PttSignal, PushToTalk                  # Part 18: hold-to-talk button
     from ..wakeword.detector import WakeEvent
     from ..wakeword.gate import CommandUtterance
@@ -85,16 +86,17 @@ def cmd_listen(cfg, a):
     transcriber = Transcriber(scfg)
     print("Loading speech model ...")
     print(f"  ready in {transcriber.warmup():.1f} s")
-    verifier = tracker = None
+    verifier = tracker = vwatch = None
     if not a.no_verify:
         vcfg = load_verification_config()
-        vp = VoiceAuthStore(vcfg.resolve(vcfg.voice_auth_db)).load()
-        if vp is None:
-            print("No voiceprint yet: run  python -m app.verification enroll  (or use --no-verify).")
-            return 1
+        vstore = VoiceAuthStore(vcfg.resolve(vcfg.voice_auth_db))
+        vp = vstore.load()
+        if vp is None:       # Part 19: stay up, but accept no voice until one is enrolled (no restart needed)
+            print("No voiceprint enrolled: Cole will not obey any voice until you enrol one (dashboard, or  python -m app.verification enroll).")
         verifier = SpeakerVerifier(vcfg, EcapaEmbedder(vcfg), vp)
         verifier.embedder._ensure()
-        tracker = AttemptTracker(vcfg.consecutive_failures_to_lock)
+        tracker = AttemptTracker(vcfg.consecutive_failures_to_lock, count_not_enrolled=True)   # Part 20
+        vwatch = VoiceprintWatcher(vstore, verifier, tracker)     # Part 19: follows enrol / delete on the dashboard
     unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
     wcfg = load_wakeword_config()
     phrase_mode = effective_mode(wcfg) == "phrase"     # Part 13a: no hey_cole.onnx -> recognise the phrase from the transcript
@@ -200,6 +202,9 @@ def cmd_listen(cfg, a):
             t_cmd = time.perf_counter()
             t_proc = 0.0
             if vi and (not via_ptt or a.ptt_verify):         # Part 18: the button skips the voice check (see --ptt-verify)
+                note = vwatch.sync() if vwatch else None         # Part 19: voice deleted / enrolled since the last command?
+                if note:
+                    print(f"\n  [voice] {note}")
                 o = vi.process(cmd)
                 t_proc = time.perf_counter() - t_cmd
                 ev.voice_check(rep, o)
@@ -211,10 +216,26 @@ def cmd_listen(cfg, a):
                     q = o.verification.quality
                     extra = f" [{q.duration_s:.1f} s of audio]" if o.kind is Outcome.RETRY and q else ""
                     print(f"  {o.kind.value.upper()}: {o.hint}{extra}")
+                    if o.kind in (Outcome.REJECTED, Outcome.NOT_ENROLLED, Outcome.LOCKED):
+                        # Part 20: beep the Pi buzzer so you can hear that this voice was not recognised
+                        beep = "repeated_beep" if o.kind is Outcome.LOCKED else "beep"
+                        if client is None:
+                            print(f"  (dry run: the buzzer would {beep.replace('_', ' ')})")
+                        else:
+                            try:
+                                bres = loop.run_until_complete(client.send({"device": "buzzer", "action": beep}))
+                                if not bres.ok:
+                                    print(f"  (buzzer not sounded: {bres.message})")
+                            except Exception as exc:
+                                print(f"  (buzzer not sounded: {exc})")
                     ev.idle(rep)
                     continue
                 text = o.text
             else:
+                if via_ptt and tracker is not None and tracker.locked:     # Part 19: the button must not walk around the lock
+                    print("  LOCKED: hold-to-talk is off while locked. Unlock with the admin password or the owner's voice.")
+                    ev.idle(rep)
+                    continue
                 ev.voice_check_skipped(rep)
                 u = cmd.utterance
                 t = trim_command(cmd, scfg.wake_trim_before_s, scfg.wake_trim_after_s) if (scfg.wake_trim and not via_ptt) else None
