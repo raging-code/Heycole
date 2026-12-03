@@ -15,6 +15,7 @@ from typing import Any, Callable, Deque, Dict, List, Optional
 
 EVENT_TYPES = frozenset({
     "idle",        # back to waiting for the wake word
+    "unlocked",    # the admin password unlocked Cole (Part 21)
     "wake",        # wake word heard
     "verified",    # speaker check result (data: band)
     "heard",       # what Whisper transcribed (data: text)

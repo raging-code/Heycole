@@ -35,6 +35,10 @@ def voice_check_skipped(rep) -> None:
     rep.emit("verified", band="skipped", outcome="command")
 
 
+def unlocked(rep) -> None:
+    rep.emit("unlocked")
+
+
 def heard(rep, text: str) -> None:
     rep.emit("heard", text=text)
     rep.emit("thinking")

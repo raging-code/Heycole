@@ -1,0 +1,41 @@
+/* Lock screen (Part 21): covers everything, one password box */
+.lockscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--screen, #0d1331);
+  color: #e8ecf8;
+}
+.lockscreen form {
+  width: min(340px, 100%);
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.lockscreen h1 { font-size: 1.5rem; color: #e8ecf8; }
+.lockscreen input {
+  width: 100%;
+  padding: 12px 14px;
+  font: inherit;
+  color: #17202c;
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 10px;
+}
+.lockscreen input:focus { outline: none; border-color: var(--c-idle, #9bd3ff); }
+.lockscreen button {
+  padding: 12px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: #0d1331;
+  background: var(--c-idle, #9bd3ff);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.lockscreen button:disabled { opacity: 0.5; cursor: default; }
+.lockscreen .lock-error { margin: 0; color: #ff9d94; }

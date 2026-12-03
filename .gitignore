@@ -46,3 +46,7 @@ pc/data/voice_samples2/
 *.ckpt
 *.safetensors
 *.gguf
+
+# Lock state shared by the voice loop and the dashboard (Part 21)
+pc/data/lock_state.json
+pc/data/lock_state.json.tmp

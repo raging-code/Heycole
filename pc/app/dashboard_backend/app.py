@@ -10,6 +10,7 @@ Endpoints (more arrive in 11D-11E):
     GET/PUT/POST /api/settings, /api/tts, GET /api/diagnostics   speaking voice, wake-word info, Pi check (11F, routes_settings.py)
     GET/POST /api/security..., POST /api/login/recover   admin password, recovery code, unlock (Part 7, routes_security.py)
     GET/POST /api/voice...                   enrol / re-enrol the owner voice, recognition test, as background jobs (11G, routes_voice.py)
+    GET  /api/lock, POST /api/lock/unlock    the lock screen (no login); everything else answers 423 while locked (Part 21)
     GET/POST /api/ptt                        the Hold-to-talk button: is the voice loop ready, button down / up (Part 18)
     WS   /api/ws       live events; send {"type":"auth","token":...} first (11D, see live.py)
     GET  /, /assets/...  the built dashboard page; any other non-API path gives the page too (12A, static.py)
@@ -26,6 +27,7 @@ from ..activity import ActivityLog, EventBus
 from ..credentials import CredentialStore
 from .auth import AuthError, LoginLimiter, TokenSigner, verify_password
 from .live import register_live_routes
+from .routes_lock import register_lock_routes
 from .routes_ptt import register_ptt_routes
 from .routes_read import register_read_routes
 from .routes_security import register_security_routes
@@ -126,6 +128,7 @@ def create_app(settings: Optional[DashboardSettings] = None, bus: Optional[Event
     register_voice_routes(app, require_auth, verification_config=verification_config, **(voice_options or {}))
     register_security_routes(app, require_auth, creds, password_ok, limiter, signer, settings.token_ttl_s)
     register_ptt_routes(app, require_auth, ptt_signal)       # Part 18: hold-to-talk button
+    register_lock_routes(app, creds, password_ok, limiter)   # Part 21: lock screen + the gate
     register_live_routes(app)
     register_static(app, frontend_dist)       # last: the catch-all page route must never shadow an /api route
     return app

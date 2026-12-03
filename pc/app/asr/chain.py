@@ -65,6 +65,8 @@ class VoiceInput:
         def out(kind, hint, text="", tr=None):
             return CommandOutcome(kind, text, hint, self.tracker.locked, r, tr, cut)
 
+        if locked and not getattr(self.tracker, "voice_unlocks", True):     # Part 21: nothing gets through while locked
+            return out(Outcome.LOCKED, "I am locked. Enter the admin password on the dashboard.")
         if r.band is Band.NOT_ENROLLED:
             if locked:                                     # Part 20: counted like any unrecognised voice
                 return out(Outcome.LOCKED, "Too many unrecognised voices. I am locked.")

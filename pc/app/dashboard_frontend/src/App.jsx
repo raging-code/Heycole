@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { getToken, logout } from "./api.js";
+import LockScreen from "./components/LockScreen.jsx";
 import Login from "./components/Login.jsx";
 import { useHardware, useHash, useLive, useNow } from "./hooks.js";
 import AiSettings from "./pages/AiSettings.jsx";
@@ -7,6 +8,7 @@ import Commands from "./pages/Commands.jsx";
 import Overview from "./pages/Overview.jsx";
 import System from "./pages/System.jsx";
 import Voice from "./pages/Voice.jsx";
+import { useLock } from "./useLock.js";
 import "./pages.css";
 import "./pages12c.css";
 
@@ -66,6 +68,8 @@ export default function App() {
     setTokenState("");
   }, []);
 
+  const lock = useLock();                      // Part 21: while locked the page is ONLY a password box
+  if (lock.locked) return <LockScreen onUnlocked={lock.refresh} />;
   if (!token) return <Login notice={notice} onLoggedIn={() => setTokenState(getToken())} />;
   return <Shell token={token} onSignOut={signOut} onAuthLost={authLost} />;
 }

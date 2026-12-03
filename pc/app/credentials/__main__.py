@@ -12,6 +12,7 @@ import getpass
 import sys
 import time
 
+from .lock import LockState
 from .store import CredentialError, CredentialStore
 
 
@@ -73,12 +74,14 @@ def main(argv=None) -> int:
                 return 1
             store.use_recovery_code(code, _new_password())
             store.request_unlock()
+            LockState.beside(store.path).set(False)
             print("Done. The password is changed and the code is used up. Make a new one:  python -m app.credentials recovery-code")
             return 0
         if what == "unlock":
             if not _need_password(store):
                 return 1
             store.request_unlock()
+            LockState.beside(store.path).set(False)
             print("Asked Cole's voice loop to unlock. If it is running it unlocks within a second or two.")
             return 0
     except CredentialError as exc:

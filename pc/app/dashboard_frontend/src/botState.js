@@ -15,7 +15,7 @@ export const FACES = {
   speaking: { label: "Speaking", hint: "Cole is talking" },
   verified: { label: "Owner recognised", hint: "Voice accepted" },
   unknown: { label: "Unknown voice", hint: "That voice was not recognised" },
-  locked: { label: "Locked", hint: "Too many failed attempts. Speak as the owner to unlock" },
+  locked: { label: "Locked", hint: "Too many failed attempts. Enter the admin password to unlock" },
   pi_unreachable: { label: "Hardware fault", hint: "Can't reach the Raspberry Pi" },
 };
 
@@ -42,6 +42,10 @@ export function applyEvent(state, ev, now, replay = false) {
   };
   switch (ev && ev.type) {
     case "idle":
+      go("idle");
+      break;
+    case "unlocked":                 // Part 21: the admin password unlocked Cole
+      next.locked = false;
       go("idle");
       break;
     case "wake":

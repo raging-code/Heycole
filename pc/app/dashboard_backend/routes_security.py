@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..credentials import MIN_PASSWORD, CredentialError, CredentialStore
+from ..credentials.lock import LockState
 from .audit import record
 
 UNLOCK_NOTE = "Cole's voice loop (listen) unlocks within a second or two, if it is running."
@@ -100,6 +101,7 @@ def register_security_routes(app: FastAPI, require_auth, store: CredentialStore,
             store.request_unlock()
         except Exception:
             raise HTTPException(503, "the unlock could not be saved")
+        LockState.beside(store.path).set(False)               # Part 21: opens the lock screen
         audit(change="unlock", keys=["unlock"])
         return {"requested": True, "note": UNLOCK_NOTE}
 
@@ -122,6 +124,7 @@ def register_security_routes(app: FastAPI, require_auth, store: CredentialStore,
         limiter.reset(key)
         try:
             store.request_unlock()                            # the recovery code also unlocks the voice loop
+            LockState.beside(store.path).set(False)           # Part 21
         except Exception:
             pass
         audit(change="recovery_used", keys=["password", "recovery_code"])

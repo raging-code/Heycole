@@ -69,6 +69,7 @@ def cmd_listen(cfg, a):
                                 load_verification_config)
     from ..hardware_client import load_client
     from ..credentials import UnlockWatcher
+    from ..credentials.lock import LockState                # Part 21
     from ..verification.watch import VoiceprintWatcher    # Part 19
     from ..ptt import PttSignal, PushToTalk                  # Part 18: hold-to-talk button
     from ..wakeword.detector import WakeEvent
@@ -95,9 +96,16 @@ def cmd_listen(cfg, a):
             print("No voiceprint enrolled: Cole will not obey any voice until you enrol one (dashboard, or  python -m app.verification enroll).")
         verifier = SpeakerVerifier(vcfg, EcapaEmbedder(vcfg), vp)
         verifier.embedder._ensure()
-        tracker = AttemptTracker(vcfg.consecutive_failures_to_lock, count_not_enrolled=True)   # Part 20
+        tracker = AttemptTracker(vcfg.consecutive_failures_to_lock, count_not_enrolled=True, voice_unlocks=False)   # Part 20 + 21: only the admin password unlocks
         vwatch = VoiceprintWatcher(vstore, verifier, tracker)     # Part 19: follows enrol / delete on the dashboard
     unlock = UnlockWatcher()     # Part 7: lets the admin password (dashboard or python -m app.credentials) unlock a locked Cole
+    lockfile = LockState.beside(unlock.store.path)           # Part 21: the dashboard shows its lock screen from this file
+    if tracker is not None and lockfile.is_locked():         # still locked from before this start
+        tracker.locked = True
+        tracker.consecutive_failures = tracker.limit
+        print("Cole is LOCKED (from before). Unlock with the admin password on the dashboard, or  python -m app.credentials unlock")
+    elif tracker is None:
+        lockfile.set(False)
     wcfg = load_wakeword_config()
     phrase_mode = effective_mode(wcfg) == "phrase"     # Part 13a: no hey_cole.onnx -> recognise the phrase from the transcript
     det = None if phrase_mode else WakeWordDetector.from_config(wcfg)
@@ -164,7 +172,9 @@ def cmd_listen(cfg, a):
         while True:
             if tracker is not None and tracker.locked and unlock.requested():
                 tracker.reset()
+                lockfile.set(False)                                  # Part 21
                 print("\n[unlock] Unlocked with the admin password. Say the wake phrase again.")
+                ev.unlocked(rep)
                 ev.idle(rep)
             cmd = None
             via_ptt = False
@@ -208,6 +218,8 @@ def cmd_listen(cfg, a):
                 o = vi.process(cmd)
                 t_proc = time.perf_counter() - t_cmd
                 ev.voice_check(rep, o)
+                if tracker is not None and tracker.locked:           # Part 21: tell the dashboard (full-screen lock)
+                    lockfile.set(True)
                 vr = o.verification
                 if vr.score is not None:       # Part 13d: the number behind ACCEPTED / REJECTED
                     secs = f", {vr.quality.duration_s:.1f} s of audio" if vr.quality else ""
